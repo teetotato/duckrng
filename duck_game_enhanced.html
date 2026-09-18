@@ -1,0 +1,2899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duck RNG</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-color: #faf9f7;
+            --text-color: #2d2d2d;
+            --muted-color: #999;
+            --border-color: #e8e6e1;
+            --card-bg: #faf9f7;
+            --hover-bg: #f0ebe3;
+            --hover-bg-strong: #e8dfd5;
+            --arrow-border: #d0c8c0;
+            --modal-overlay: rgba(0, 0, 0, 0.6);
+            --modal-overlay-light: rgba(0, 0, 0, 0.5);
+            --shadow-color: rgba(0, 0, 0, 0.1);
+            --shadow-color-strong: rgba(0, 0, 0, 0.15);
+            --farm-gradient-start: #f5f0e8;
+            --farm-gradient-end: #faf9f7;
+            --accent-bg: #2d2d2d;
+            --accent-bg-hover: #1a1a1a;
+            --accent-text: #ffffff;
+            --duration-scale: 1;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #1a1a1a;
+            --text-color: #f0ebe3;
+            --muted-color: #999;
+            --border-color: #3a3a3a;
+            --card-bg: #2a2a2a;
+            --hover-bg: #333333;
+            --hover-bg-strong: #3f3f3f;
+            --arrow-border: #4a4a4a;
+            --modal-overlay: rgba(0, 0, 0, 0.75);
+            --modal-overlay-light: rgba(0, 0, 0, 0.65);
+            --shadow-color: rgba(0, 0, 0, 0.4);
+            --shadow-color-strong: rgba(0, 0, 0, 0.5);
+            --farm-gradient-start: #222222;
+            --farm-gradient-end: #1a1a1a;
+            --accent-bg: #f0ebe3;
+            --accent-bg-hover: #ffffff;
+            --accent-text: #1a1a1a;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            padding: 24px 40px;
+            background: var(--bg-color);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 40px;
+        }
+
+        .nav-tab {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: var(--muted-color);
+            cursor: pointer;
+            transition: color 0.2s;
+            padding: 8px 0;
+            border-bottom: 3px solid transparent;
+            font-weight: 500;
+        }
+
+        .nav-tab:hover {
+            color: var(--text-color);
+        }
+
+        .nav-tab.active {
+            color: var(--text-color);
+            border-bottom-color: var(--text-color);
+        }
+
+        .settings-btn {
+            background: none;
+            border: 2px solid var(--arrow-border);
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.2s;
+        }
+
+        .settings-btn:hover {
+            border-color: var(--text-color);
+            background-color: var(--hover-bg);
+        }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Farm Background */
+        .farm-background {
+            position: relative;
+            flex: 1;
+            background: linear-gradient(135deg, var(--farm-gradient-start) 0%, var(--farm-gradient-end) 100%);
+            overflow: hidden;
+        }
+
+        .duck {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            animation: bounce calc(2s * var(--duration-scale)) infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-25px); }
+        }
+
+        .duck.moving-left {
+            animation: moveLeft calc(10s * var(--duration-scale)) infinite, bounce calc(2s * var(--duration-scale)) infinite;
+        }
+
+        .duck.moving-right {
+            animation: moveRight calc(10s * var(--duration-scale)) infinite, bounce calc(2s * var(--duration-scale)) infinite;
+        }
+
+        @keyframes moveLeft {
+            0% { left: 100%; }
+            100% { left: -60px; }
+        }
+
+        @keyframes moveRight {
+            0% { right: 100%; }
+            100% { right: -60px; }
+        }
+
+        /* Hatch Content */
+        .hatch-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            width: 90%;
+            max-width: 600px;
+            z-index: 10;
+        }
+
+        /* Collection and Leaderboard slide up animations */
+        .collection-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--modal-overlay-light);
+            padding: 40px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            animation: slideUpFull calc(0.5s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .leaderboard-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--modal-overlay-light);
+            padding: 40px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            animation: slideUpFull calc(0.5s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes slideUpFull {
+            from {
+                opacity: 0;
+                transform: translateY(60px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .egg-carousel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .arrow-btn {
+            background: none;
+            border: 2px solid var(--arrow-border);
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: var(--muted-color);
+            transition: all 0.2s;
+        }
+
+        .arrow-btn:hover {
+            border-color: var(--text-color);
+            color: var(--text-color);
+            background-color: var(--hover-bg);
+        }
+
+        .arrow-btn:active {
+            transform: scale(0.95);
+        }
+
+        .eggs-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 40px;
+            min-height: 200px;
+        }
+
+        .egg {
+            width: 90px;
+            height: 120px;
+            border-radius: 50% 50% 50% 45%;
+            position: relative;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .egg.active {
+            opacity: 1;
+            width: 120px;
+            height: 160px;
+            box-shadow: 0 10px 30px var(--shadow-color);
+        }
+
+        .egg::before {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            top: 18%;
+            left: 22%;
+        }
+
+        .egg-name {
+            font-size: 18px;
+            font-weight: 500;
+            color: var(--text-color);
+            margin-bottom: 24px;
+        }
+
+        .hatch-button {
+            padding: 14px 40px;
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+            margin-bottom: 30px;
+        }
+
+        .hatch-button:hover:not(:disabled) {
+            background-color: var(--accent-bg-hover);
+        }
+
+        .hatch-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .hatch-button:active {
+            transform: scale(0.98);
+        }
+
+        .hatch-odds {
+            font-size: 13px;
+            color: var(--muted-color);
+            line-height: 1.6;
+        }
+
+        /* ============================================
+           EGG OPENING ANIMATION STYLES
+           ============================================ */
+
+        /* Stage 1: Closed Egg - Shaking */
+        @keyframes eggShake {
+            0%, 100% { transform: rotate(0deg) translateX(0); }
+            15% { transform: rotate(-3deg) translateX(-8px); }
+            30% { transform: rotate(3deg) translateX(8px); }
+            45% { transform: rotate(-3deg) translateX(-8px); }
+            60% { transform: rotate(3deg) translateX(8px); }
+            75% { transform: rotate(-2deg) translateX(-4px); }
+        }
+
+        /* Stage 2: Cracked Egg - Slight pulse */
+        @keyframes eggCrack {
+            0% { opacity: 1; }
+            50% { opacity: 0.95; }
+            100% { opacity: 1; }
+        }
+
+        /* Stage 3: Duck Pop - Scale and bounce */
+        @keyframes duckPop {
+            0% {
+                transform: scale(0);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(1.15);
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .egg-animation-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 200px;
+            position: relative;
+        }
+
+        .egg-stage {
+            width: 120px;
+            height: 160px;
+            border-radius: 50% 50% 50% 45%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Closed egg state */
+        .egg-stage.stage-closed {
+            animation: eggShake calc(0.8s * var(--duration-scale)) ease-in-out;
+        }
+
+        /* Cracked egg state - add cracking visual */
+        .egg-stage.stage-cracked {
+            animation: eggCrack calc(0.4s * var(--duration-scale)) ease-in-out;
+            opacity: 0.95;
+        }
+
+        .egg-stage.stage-cracked::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50% 50% 50% 45%;
+            background:
+                linear-gradient(45deg, transparent 48%, rgba(0,0,0,0.1) 48%, rgba(0,0,0,0.1) 52%, transparent 52%),
+                linear-gradient(-45deg, transparent 48%, rgba(0,0,0,0.1) 48%, rgba(0,0,0,0.1) 52%, transparent 52%);
+            pointer-events: none;
+        }
+
+        /* Duck pop state */
+        .egg-stage.stage-open {
+            animation: duckPop calc(0.5s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .egg-animation-container img {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Collection Content */
+        .collection-header {
+            background: var(--card-bg);
+            padding: 24px 40px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .collection-title {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .collection-close-btn {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: var(--muted-color);
+            transition: color 0.2s;
+        }
+
+        .collection-close-btn:hover {
+            color: var(--text-color);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            flex: 1;
+            align-content: start;
+            align-items: start;
+        }
+
+        @media (max-width: 767px) {
+            .card-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .card-wrapper {
+            perspective: 1000px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px var(--shadow-color);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+            position: relative;
+            aspect-ratio: 4 / 5;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .card.resetting {
+            transition: transform calc(0.4s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .card:hover {
+            box-shadow: 0 8px 20px var(--shadow-color-strong);
+            transform: translateY(-4px);
+        }
+
+        .card.in-team {
+            box-shadow: 0 0 0 3px #8b5cf6, 0 4px 12px var(--shadow-color);
+        }
+
+        .card.in-team:hover {
+            box-shadow: 0 0 0 3px #8b5cf6, 0 8px 20px var(--shadow-color-strong);
+        }
+
+        .card-action-bar {
+            position: fixed;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 6px;
+            box-shadow: 0 8px 20px var(--shadow-color-strong);
+            z-index: 50;
+            white-space: nowrap;
+        }
+
+        .card-action-bar.hidden {
+            display: none;
+        }
+
+        .card-action-btn {
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: none;
+            background: var(--hover-bg);
+            color: var(--text-color);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .card-action-btn:hover:not(:disabled) {
+            background-color: var(--hover-bg-strong);
+        }
+
+        .card-action-btn.in-team {
+            background-color: #8b5cf6;
+            color: white;
+        }
+
+        .card-action-btn.in-team:hover:not(:disabled) {
+            background-color: #7c3aed;
+        }
+
+        .card-action-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .team-section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+        }
+
+        .team-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .team-section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .team-count {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--muted-color);
+        }
+
+        .team-slots {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+        }
+
+        .team-slot {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            position: relative;
+        }
+
+        .team-slot.filled {
+            border: none;
+            padding: 0;
+            min-height: 0;
+            display: block;
+        }
+
+        .team-slot-remove {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted-color);
+            cursor: pointer;
+            font-size: 13px;
+            line-height: 1;
+            z-index: 5;
+        }
+
+        .team-slot-remove:hover {
+            color: var(--text-color);
+            border-color: var(--arrow-border);
+        }
+
+        .team-slot-empty-label {
+            font-size: 12px;
+            color: var(--muted-color);
+        }
+
+        .card-emoji {
+            font-size: 50px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 50px;
+        }
+
+        .card-name {
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .card-rarity {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .card-rarity.rarity-common {
+            background: #e8e8e8;
+            color: #666;
+        }
+
+        .card-rarity.rarity-uncommon {
+            background: #c8f7c5;
+            color: #2a7f3e;
+        }
+
+        .card-rarity.rarity-rare {
+            background: #bae6fd;
+            color: #0369a1;
+        }
+
+        .card-rarity.rarity-epic {
+            background: #e9d5ff;
+            color: #6b21a8;
+        }
+
+        .card-rarity.rarity-legendary {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .card-points {
+            font-size: 14px;
+            color: var(--text-color);
+            font-weight: 600;
+        }
+
+        .card-count {
+            font-size: 12px;
+            color: var(--muted-color);
+            margin-top: 8px;
+        }
+
+        /* Card Inspection Modal */
+        .card-inspection-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--modal-overlay);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .card-inspection-modal.hidden {
+            display: none;
+        }
+
+        .card-large {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            transform-style: preserve-3d;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            animation: slideUpModal calc(0.5s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes slideUpModal {
+            from {
+                opacity: 0;
+                transform: translateY(60px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card-large.resetting {
+            transition: transform calc(0.4s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .card-large-emoji {
+            font-size: 100px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100px;
+        }
+
+        .card-large-name {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 12px;
+        }
+
+        .card-large-rarity {
+            font-size: 14px;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 24px;
+        }
+
+        .card-large-rarity.rarity-common {
+            background: #e8e8e8;
+            color: #666;
+        }
+
+        .card-large-rarity.rarity-uncommon {
+            background: #c8f7c5;
+            color: #2a7f3e;
+        }
+
+        .card-large-rarity.rarity-rare {
+            background: #bae6fd;
+            color: #0369a1;
+        }
+
+        .card-large-rarity.rarity-epic {
+            background: #e9d5ff;
+            color: #6b21a8;
+        }
+
+        .card-large-rarity.rarity-legendary {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .card-large-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-top: 24px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .card-large-stat {
+            text-align: center;
+        }
+
+        .card-large-stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .card-large-stat-label {
+            font-size: 12px;
+            color: var(--muted-color);
+            margin-top: 4px;
+        }
+
+        .card-inspection-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: var(--muted-color);
+            z-index: 10;
+        }
+
+        .card-inspection-close:hover {
+            color: var(--text-color);
+        }
+
+        /* Leaderboard Content */
+        .leaderboard-header {
+            background: var(--card-bg);
+            padding: 24px 40px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .leaderboard-title {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .leaderboard-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex: 1;
+        }
+
+        .leaderboard-entry {
+            background: var(--card-bg);
+            padding: 20px 24px;
+            border-radius: 12px;
+            display: grid;
+            grid-template-columns: 60px 1fr 1fr;
+            align-items: center;
+            gap: 20px;
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .leaderboard-rank {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--muted-color);
+            text-align: center;
+        }
+
+        .leaderboard-rank.gold {
+            color: #d4a574;
+            font-size: 28px;
+        }
+
+        .leaderboard-rank.silver {
+            color: #c0c0c0;
+            font-size: 28px;
+        }
+
+        .leaderboard-rank.bronze {
+            color: #cd7f32;
+            font-size: 28px;
+        }
+
+        .leaderboard-user-info {
+            text-align: left;
+        }
+
+        .leaderboard-user-name {
+            font-weight: 600;
+            color: var(--text-color);
+            font-size: 16px;
+        }
+
+        .leaderboard-user-meta {
+            font-size: 13px;
+            color: var(--muted-color);
+            margin-top: 4px;
+        }
+
+        .leaderboard-points {
+            text-align: right;
+            font-weight: 600;
+            color: var(--text-color);
+            font-size: 18px;
+        }
+
+        .leaderboard-entry {
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .leaderboard-entry:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px var(--shadow-color-strong);
+        }
+
+        .leaderboard-entry.is-self {
+            box-shadow: 0 0 0 3px #8b5cf6, 0 4px 12px var(--shadow-color);
+        }
+
+        .leaderboard-loading {
+            text-align: center;
+            color: var(--muted-color);
+            padding: 40px;
+            font-size: 14px;
+        }
+
+        .player-team-panel {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 700px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideUpModal calc(0.5s * var(--duration-scale)) cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .player-team-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-color);
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .player-team-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+        }
+
+        .player-team-empty {
+            text-align: center;
+            color: var(--muted-color);
+            font-size: 14px;
+            grid-column: 1 / -1;
+        }
+
+        /* Modals */
+        .hatch-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--modal-overlay);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .hatch-modal.hidden {
+            display: none;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-emoji {
+            font-size: 100px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100px;
+        }
+
+        .modal-duck-name {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 12px;
+        }
+
+        .modal-rarity-badge {
+            font-size: 14px;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 16px;
+        }
+
+        .modal-rarity-badge.rarity-common {
+            background: #e8e8e8;
+            color: #666;
+        }
+
+        .modal-rarity-badge.rarity-uncommon {
+            background: #c8f7c5;
+            color: #2a7f3e;
+        }
+
+        .modal-rarity-badge.rarity-rare {
+            background: #bae6fd;
+            color: #0369a1;
+        }
+
+        .modal-rarity-badge.rarity-epic {
+            background: #e9d5ff;
+            color: #6b21a8;
+        }
+
+        .modal-rarity-badge.rarity-legendary {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .modal-points {
+            font-size: 16px;
+            color: var(--text-color);
+            font-weight: 600;
+            margin-bottom: 24px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .modal-button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .modal-button.primary {
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+        }
+
+        .modal-button.primary:hover {
+            background-color: var(--accent-bg-hover);
+        }
+
+        .modal-button.secondary {
+            background-color: var(--hover-bg);
+            color: var(--text-color);
+        }
+
+        .modal-button.secondary:hover {
+            background-color: var(--hover-bg-strong);
+        }
+
+        /* Settings Modal */
+        .settings-modal-content {
+            text-align: left;
+        }
+
+        .settings-row {
+            margin-bottom: 24px;
+        }
+
+        .settings-row:last-of-type {
+            margin-bottom: 30px;
+        }
+
+        .settings-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 10px;
+        }
+
+        .settings-toggle-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .settings-option-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: none;
+            color: var(--text-color);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .settings-option-btn:hover {
+            border-color: var(--arrow-border);
+        }
+
+        .settings-option-btn.active {
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+            border-color: var(--accent-bg);
+        }
+
+        /* Auth */
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 32px;
+        }
+
+        .auth-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .auth-btn {
+            padding: 8px 16px;
+            border: 2px solid var(--arrow-border);
+            border-radius: 8px;
+            background: none;
+            color: var(--text-color);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .auth-btn:hover {
+            border-color: var(--text-color);
+            background-color: var(--hover-bg);
+        }
+
+        .auth-btn.primary {
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+            border-color: var(--accent-bg);
+        }
+
+        .auth-btn.primary:hover {
+            background-color: var(--accent-bg-hover);
+        }
+
+        .auth-username {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .signup-incentive {
+            font-size: 12px;
+            font-weight: 600;
+            color: #f59e0b;
+            background: rgba(245, 158, 11, 0.12);
+            padding: 6px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        .shop-locked-bonus {
+            margin-top: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #f59e0b;
+        }
+
+        .token-badge {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 2px solid var(--arrow-border);
+            background: none;
+            color: var(--text-color);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .token-badge:hover {
+            border-color: var(--text-color);
+            background-color: var(--hover-bg);
+        }
+
+        .daily-reward-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 2px solid var(--arrow-border);
+            background: none;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .daily-reward-btn:hover {
+            border-color: var(--text-color);
+            background-color: var(--hover-bg);
+        }
+
+        .daily-reward-btn.available::after {
+            content: '';
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ef4444;
+            border: 2px solid var(--bg-color);
+        }
+
+        .daily-reward-streak {
+            text-align: center;
+            font-size: 14px;
+            color: var(--muted-color);
+            margin-bottom: 12px;
+        }
+
+        .daily-reward-days {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .daily-reward-day {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--hover-bg);
+            color: var(--muted-color);
+        }
+
+        .daily-reward-day.claimed {
+            background: #8b5cf6;
+            color: white;
+        }
+
+        .daily-reward-day.today {
+            box-shadow: 0 0 0 2px #8b5cf6;
+        }
+
+        .shop-item {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 320px;
+            margin: 40px auto 0;
+            text-align: center;
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .shop-item-emoji {
+            font-size: 50px;
+            margin-bottom: 12px;
+        }
+
+        .shop-item-name {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 6px;
+        }
+
+        .shop-item-desc {
+            font-size: 13px;
+            color: var(--muted-color);
+            margin-bottom: 16px;
+        }
+
+        .shop-item-price {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 16px;
+        }
+
+        .shop-locked {
+            text-align: center;
+            color: var(--muted-color);
+            padding: 60px 20px;
+        }
+
+        .shop-locked-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .auth-modal-content {
+            text-align: left;
+            width: 340px;
+        }
+
+        .auth-modal-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .auth-form-group {
+            margin-bottom: 16px;
+        }
+
+        .auth-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 6px;
+        }
+
+        .auth-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        .auth-input:focus {
+            outline: none;
+            border-color: var(--arrow-border);
+        }
+
+        .auth-hint {
+            font-size: 12px;
+            color: var(--muted-color);
+            margin-top: 6px;
+        }
+
+        .auth-error {
+            font-size: 13px;
+            color: #ef4444;
+            margin-top: 4px;
+            margin-bottom: 8px;
+            min-height: 16px;
+        }
+
+        .auth-submit-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+            margin-top: 8px;
+        }
+
+        .auth-submit-btn:hover {
+            background-color: var(--accent-bg-hover);
+        }
+
+        .auth-submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .auth-switch {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 13px;
+            color: var(--muted-color);
+        }
+
+        .auth-switch-link {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: underline;
+            font-size: 13px;
+            padding: 0;
+        }
+
+        /* Utility */
+        .hidden {
+            display: none !important;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">🦆 Duck RNG</div>
+        <div class="header-right">
+            <div class="nav-tabs">
+                <button class="nav-tab active" data-tab="hatch">Hatch</button>
+                <button class="nav-tab" data-tab="collection">Collection</button>
+                <button class="nav-tab" data-tab="leaderboard">Leaderboard</button>
+                <button class="nav-tab" data-tab="shop">Shop</button>
+            </div>
+            <div class="auth-area" id="authArea"></div>
+            <button class="settings-btn" id="settingsBtn" aria-label="Settings">⚙️</button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Farm Background -->
+        <div class="farm-background" id="farmBackground"></div>
+
+        <!-- Hatch Content -->
+        <div id="hatchContent" class="hatch-container">
+            <!-- This will be filled by animation when hatching -->
+            <div id="eggAnimationArea" style="display: none;">
+                <div class="egg-animation-container">
+                    <div class="egg-stage stage-closed" id="eggStage"></div>
+                </div>
+            </div>
+
+            <!-- Default carousel view -->
+            <div id="eggCarouselArea">
+                <div class="egg-name" id="eggName"></div>
+                <div class="egg-carousel">
+                    <button class="arrow-btn" id="prevBtn">←</button>
+                    <div class="eggs-display">
+                        <div class="egg" id="prevEgg"></div>
+                        <div class="egg active" id="activeEgg"></div>
+                        <div class="egg" id="nextEgg"></div>
+                    </div>
+                    <button class="arrow-btn" id="nextBtn">→</button>
+                </div>
+                <button class="hatch-button" id="hatchBtn">Hatch Egg</button>
+                <div class="auth-error" id="hatchError" style="text-align: center;"></div>
+                <div class="hatch-odds" id="hatchOdds"></div>
+            </div>
+        </div>
+
+        <!-- Collection Content -->
+        <div id="collectionContent" class="collection-container hidden">
+            <div class="collection-header">
+                <div class="collection-title">Your Collection</div>
+                <button class="collection-close-btn" id="collectionClose">✕</button>
+            </div>
+            <div class="team-section">
+                <div class="team-section-header">
+                    <div class="team-section-title">Your Team</div>
+                    <div class="team-count" id="teamCount">0/5</div>
+                </div>
+                <div class="team-slots" id="teamSlots"></div>
+            </div>
+            <div class="card-grid" id="cardGrid"></div>
+        </div>
+
+        <!-- Leaderboard Content -->
+        <div id="leaderboardContent" class="leaderboard-container hidden">
+            <div class="leaderboard-header">
+                <div class="leaderboard-title">Leaderboard</div>
+                <button class="collection-close-btn" id="leaderboardClose">✕</button>
+            </div>
+            <div class="leaderboard-list" id="leaderboardList"></div>
+        </div>
+
+        <!-- Shop Content -->
+        <div id="shopContent" class="leaderboard-container hidden">
+            <div class="leaderboard-header">
+                <div class="leaderboard-title">Shop</div>
+                <button class="collection-close-btn" id="shopClose">✕</button>
+            </div>
+            <div id="shopBody"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Hatch Result Modal -->
+<div id="hatchModal" class="hatch-modal hidden">
+    <div class="modal-content">
+        <button class="card-inspection-close" id="modalClose">✕</button>
+        <div class="modal-emoji" id="modalEmoji"></div>
+        <div class="modal-duck-name" id="modalDuckName"></div>
+        <div class="modal-rarity-badge" id="modalRarity"></div>
+        <div class="modal-points" id="modalPoints"></div>
+        <div class="modal-buttons">
+            <button class="modal-button primary" id="modalConfirm">Great!</button>
+        </div>
+    </div>
+</div>
+
+<!-- Card Inspection Modal -->
+<div id="cardInspectionModal" class="card-inspection-modal hidden">
+    <button class="card-inspection-close" id="cardInspectionClose">✕</button>
+    <div class="card-large" id="cardLargeDisplay">
+    </div>
+</div>
+
+<!-- Daily Reward Modal -->
+<div id="dailyRewardModal" class="hatch-modal hidden">
+    <div class="modal-content">
+        <button class="card-inspection-close" id="dailyRewardClose">✕</button>
+        <div class="modal-duck-name">Daily Reward</div>
+        <div class="daily-reward-streak" id="dailyRewardStreak"></div>
+        <div class="daily-reward-days" id="dailyRewardDays"></div>
+        <div class="auth-error" id="dailyRewardError"></div>
+        <div class="modal-buttons">
+            <button class="modal-button primary" id="dailyRewardClaimBtn">Claim</button>
+        </div>
+    </div>
+</div>
+
+<!-- Player Team Modal -->
+<div id="playerTeamModal" class="card-inspection-modal hidden">
+    <button class="card-inspection-close" id="playerTeamClose">✕</button>
+    <div class="player-team-panel">
+        <div class="player-team-title" id="playerTeamTitle"></div>
+        <div class="player-team-cards" id="playerTeamCards"></div>
+    </div>
+</div>
+
+<!-- Shared floating action bar for a selected collection card -->
+<div id="cardActionBar" class="card-action-bar hidden">
+    <button class="card-action-btn card-action-info" id="cardActionInfoBtn">ℹ️ Info</button>
+    <button class="card-action-btn card-action-team" id="cardActionTeamBtn"></button>
+</div>
+
+<!-- Register Modal -->
+<div id="registerModal" class="hatch-modal hidden">
+    <div class="modal-content auth-modal-content">
+        <button class="card-inspection-close" id="registerClose">✕</button>
+        <div class="auth-modal-title">Create Account</div>
+        <form id="registerForm">
+            <div class="auth-form-group">
+                <label class="auth-label" for="registerEmail">Email</label>
+                <input class="auth-input" type="email" id="registerEmail" autocomplete="email" required>
+            </div>
+            <div class="auth-form-group">
+                <label class="auth-label" for="registerUsername">Username</label>
+                <input class="auth-input" type="text" id="registerUsername" autocomplete="username" required>
+                <div class="auth-hint">3-20 characters: letters, numbers, and underscores</div>
+            </div>
+            <div class="auth-form-group">
+                <label class="auth-label" for="registerPassword">Password</label>
+                <input class="auth-input" type="password" id="registerPassword" autocomplete="new-password" required>
+                <div class="auth-hint">At least 8 characters, including a number</div>
+            </div>
+            <div class="auth-form-group">
+                <label class="auth-label" for="registerConfirmPassword">Confirm Password</label>
+                <input class="auth-input" type="password" id="registerConfirmPassword" autocomplete="new-password" required>
+            </div>
+            <div class="auth-error" id="registerError"></div>
+            <button type="submit" class="auth-submit-btn" id="registerSubmit">Sign Up</button>
+        </form>
+        <div class="auth-switch">
+            Already have an account? <button class="auth-switch-link" id="switchToLogin">Log In</button>
+        </div>
+    </div>
+</div>
+
+<!-- Login Modal -->
+<div id="loginModal" class="hatch-modal hidden">
+    <div class="modal-content auth-modal-content">
+        <button class="card-inspection-close" id="loginClose">✕</button>
+        <div class="auth-modal-title">Log In</div>
+        <form id="loginForm">
+            <div class="auth-form-group">
+                <label class="auth-label" for="loginIdentifier">Email or Username</label>
+                <input class="auth-input" type="text" id="loginIdentifier" autocomplete="username" required>
+            </div>
+            <div class="auth-form-group">
+                <label class="auth-label" for="loginPassword">Password</label>
+                <input class="auth-input" type="password" id="loginPassword" autocomplete="current-password" required>
+            </div>
+            <div class="auth-error" id="loginError"></div>
+            <button type="submit" class="auth-submit-btn" id="loginSubmit">Log In</button>
+        </form>
+        <div class="auth-switch">
+            Need an account? <button class="auth-switch-link" id="switchToRegister">Sign Up</button>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="hatch-modal hidden">
+    <div class="modal-content settings-modal-content">
+        <button class="card-inspection-close" id="settingsClose">✕</button>
+        <div class="modal-duck-name">Settings</div>
+        <div class="settings-row">
+            <div class="settings-label">Theme</div>
+            <div class="settings-toggle-group">
+                <button class="settings-option-btn" data-setting="theme" data-value="light">☀️ Light</button>
+                <button class="settings-option-btn" data-setting="theme" data-value="dark">🌙 Dark</button>
+            </div>
+        </div>
+        <div class="settings-row">
+            <div class="settings-label">Animation Speed</div>
+            <div class="settings-toggle-group">
+                <button class="settings-option-btn" data-setting="animationSpeed" data-value="0.5">0.5×</button>
+                <button class="settings-option-btn" data-setting="animationSpeed" data-value="1">1×</button>
+                <button class="settings-option-btn" data-setting="animationSpeed" data-value="2">2×</button>
+            </div>
+        </div>
+        <div class="modal-buttons">
+            <button class="modal-button primary" id="settingsDone">Done</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ============================================
+       EGG OPENING ANIMATION CONTROLLER
+       ============================================ */
+
+    class EggOpeningAnimation {
+        constructor() {
+            this.eggStage = document.getElementById('eggStage');
+            this.animationArea = document.getElementById('eggAnimationArea');
+            this.carouselArea = document.getElementById('eggCarouselArea');
+        }
+
+        /**
+         * Start egg opening animation sequence
+         * @param {string} eggColor - The background color of the egg (e.g., '#FF6B6B')
+         * @param {string} duckImageUrl - URL to the duck sprite (e.g., 'duck.png')
+         * @param {string} crackedImageUrl - URL to the cracked egg sprite (optional)
+         */
+        async start(eggColor, duckImageUrl, crackedImageUrl = null) {
+            this.carouselArea.style.display = 'none';
+            this.animationArea.style.display = 'block';
+
+            // Stage 1: Closed egg shaking
+            await this.playClosedEggStage(eggColor);
+
+            // Stage 2: Cracked egg (optional cracked sprite)
+            if (crackedImageUrl) {
+                await this.playCrackedEggStage(crackedImageUrl);
+            } else {
+                await this.playCrackedEggStage(eggColor); // Use same color if no sprite
+            }
+
+            // Stage 3: Duck pop
+            await this.playDuckPopStage(duckImageUrl);
+        }
+
+        /**
+         * Stage 1: Closed egg shaking
+         * Shows solid colored egg with shake animation
+         */
+        async playClosedEggStage(eggColor) {
+            this.eggStage.className = 'egg-stage stage-closed';
+            this.eggStage.style.backgroundColor = eggColor;
+            this.eggStage.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.15)';
+            this.eggStage.innerHTML = '';
+
+            // Wait for shake animation to complete (0.8s, scaled by animation speed setting)
+            return new Promise(resolve => {
+                setTimeout(resolve, scaledDelay(800));
+            });
+        }
+
+        /**
+         * Stage 2: Cracked egg
+         * Shows cracked egg sprite or color with crack visual
+         */
+        async playCrackedEggStage(crackedImageUrl) {
+            this.eggStage.className = 'egg-stage stage-cracked';
+
+            if (crackedImageUrl && crackedImageUrl.includes('.')) {
+                // It's an image URL
+                this.eggStage.innerHTML = `<img src="${crackedImageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="Cracked Egg">`;
+            } else {
+                // It's a color
+                this.eggStage.style.backgroundColor = crackedImageUrl;
+                this.eggStage.innerHTML = '';
+            }
+
+            // Wait for crack animation to complete (0.4s, scaled by animation speed setting)
+            return new Promise(resolve => {
+                setTimeout(resolve, scaledDelay(400));
+            });
+        }
+
+        /**
+         * Stage 3: Duck pop
+         * Shows duck sprite with pop animation
+         */
+        async playDuckPopStage(duckImageUrl) {
+            this.eggStage.className = 'egg-stage stage-open';
+            this.eggStage.style.backgroundColor = 'transparent';
+            this.eggStage.innerHTML = `<img src="${duckImageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="Duck">`;
+
+            // Wait for pop animation to complete (0.5s, scaled by animation speed setting)
+            return new Promise(resolve => {
+                setTimeout(resolve, scaledDelay(500));
+            });
+        }
+
+        /**
+         * Reset animation and return to carousel
+         */
+        reset() {
+            this.animationArea.style.display = 'none';
+            this.carouselArea.style.display = 'block';
+        }
+    }
+
+    const eggAnimation = new EggOpeningAnimation();
+
+    /* ============================================
+       EXISTING GAME CODE
+       ============================================ */
+
+    const eggs = [
+        { name: 'Red Egg', color: '#FF6B6B', ducks: ['Ruby', 'Scarlet', 'Cardinal'] },
+        { name: 'Blue Egg', color: '#4ECDC4', ducks: ['Aquamarine', 'Azure', 'Cerulean'] },
+        { name: 'Yellow Egg', color: '#FFE66D', ducks: ['Sunny', 'Golden', 'Lemon'] },
+        { name: 'Green Egg', color: '#95E1D3', ducks: ['Forest', 'Emerald', 'Mint'] },
+    ];
+
+    const allDucks = [
+        { name: 'Ruby', rarity: 'common', points: 10, emoji: '🦆', imageUrl: '' },
+        { name: 'Scarlet', rarity: 'uncommon', points: 25, emoji: '🦆', imageUrl: '' },
+        { name: 'Cardinal', rarity: 'rare', points: 50, emoji: '🦆', imageUrl: '' },
+        { name: 'Aquamarine', rarity: 'uncommon', points: 30, emoji: '🦆', imageUrl: '' },
+        { name: 'Azure', rarity: 'rare', points: 60, emoji: '🦆', imageUrl: '' },
+        { name: 'Cerulean', rarity: 'epic', points: 100, emoji: '🦆', imageUrl: '' },
+        { name: 'Sunny', rarity: 'common', points: 15, emoji: '🦆', imageUrl: '' },
+        { name: 'Golden', rarity: 'legendary', points: 250, emoji: '🦆', imageUrl: '' },
+        { name: 'Lemon', rarity: 'rare', points: 55, emoji: '🦆', imageUrl: '' },
+        { name: 'Forest', rarity: 'uncommon', points: 28, emoji: '🦆', imageUrl: '' },
+        { name: 'Emerald', rarity: 'rare', points: 65, emoji: '🦆', imageUrl: '' },
+        { name: 'Mint', rarity: 'epic', points: 120, emoji: '🦆', imageUrl: '' },
+    ];
+
+    let userDucks = [];
+    let currentEggIndex = 0;
+    let currentTab = 'hatch';
+    let selectedTeam = []; // array of duck type names, max 5
+
+    // Tracks which modals are currently open, most-recent last, so ESC
+    // can close just the top one instead of always jumping to the main menu.
+    let modalStack = [];
+
+    function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+        modalStack = modalStack.filter(m => m !== id);
+        modalStack.push(id);
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+        modalStack = modalStack.filter(m => m !== id);
+
+        // The hatch result modal has a fallback timer that resets the egg
+        // animation area later; closing the modal any way (button, ESC) should
+        // make the duck disappear immediately instead of waiting on it.
+        if (id === 'hatchModal') {
+            if (hatchResetTimeoutId !== null) {
+                clearTimeout(hatchResetTimeoutId);
+                hatchResetTimeoutId = null;
+            }
+            eggAnimation.reset();
+        }
+    }
+
+    function closeTopModal() {
+        if (modalStack.length === 0) return false;
+        closeModal(modalStack[modalStack.length - 1]);
+        return true;
+    }
+
+    function pruneSelectedTeam() {
+        selectedTeam = selectedTeam.filter(name => userDucks.some(d => d.type.name === name));
+    }
+
+    function calculateTotalPoints(ducks) {
+        // Each unique duck type only counts once, regardless of how many copies are owned.
+        return ducks.reduce((sum, d) => sum + d.type.points, 0);
+    }
+
+    function initializeUserDucks() {
+        userDucks = [
+            { type: allDucks[0], count: 1, egg: 'Red Egg', obtained: '2024-01-15' },
+            { type: allDucks[3], count: 2, egg: 'Blue Egg', obtained: '2024-01-20' },
+            { type: allDucks[6], count: 1, egg: 'Yellow Egg', obtained: '2024-02-01' },
+        ];
+    }
+
+    function renderHatchEggs() {
+        const prevIdx = (currentEggIndex - 1 + eggs.length) % eggs.length;
+        const nextIdx = (currentEggIndex + 1) % eggs.length;
+
+        document.getElementById('prevEgg').style.backgroundColor = eggs[prevIdx].color;
+        document.getElementById('activeEgg').style.backgroundColor = eggs[currentEggIndex].color;
+        document.getElementById('nextEgg').style.backgroundColor = eggs[nextIdx].color;
+        document.getElementById('eggName').textContent = eggs[currentEggIndex].name;
+
+        const duckNames = eggs[currentEggIndex].ducks.join(', ');
+        document.getElementById('hatchOdds').innerHTML = `Possible ducks:<br>${duckNames}`;
+    }
+
+    const HATCH_COST = 50;
+    const PREMIUM_EGG_COST = 500;
+    const PREMIUM_EGG_COLOR = '#FFD700';
+
+    // Shared by a normal hatch and a Premium Egg purchase: plays the egg-opening
+    // animation, shows the result modal, and adds the duck to the collection.
+    let hatchResetTimeoutId = null;
+
+    function grantDuck(duckType, eggLabel, eggColor) {
+        return eggAnimation.start(
+            eggColor,
+            duckType.imageUrl || duckType.emoji,
+            null
+        ).then(() => {
+            showHatchAnimation(duckType);
+
+            const existing = userDucks.find(d => d.type.name === duckType.name);
+            if (existing) {
+                existing.count++;
+            } else {
+                userDucks.push({
+                    type: duckType,
+                    count: 1,
+                    egg: eggLabel,
+                    obtained: new Date().toISOString().split('T')[0]
+                });
+            }
+
+            saveGame();
+
+            // Fallback in case the modal is left open; closeModal() cancels
+            // this and resets immediately once the modal is actually closed.
+            hatchResetTimeoutId = setTimeout(() => {
+                eggAnimation.reset();
+            }, scaledDelay(3000));
+        });
+    }
+
+    async function createDuck() {
+        const hatchErrorEl = document.getElementById('hatchError');
+        hatchErrorEl.textContent = '';
+
+        const selectedEgg = eggs[currentEggIndex];
+        const duckType = allDucks.filter(d => selectedEgg.ducks.includes(d.name))[Math.floor(Math.random() * selectedEgg.ducks.length)];
+
+        if (authToken) {
+            try {
+                await spendTokens(HATCH_COST);
+            } catch (e) {
+                hatchErrorEl.textContent = `Not enough tokens (need ${HATCH_COST}, have ${currentUser.tokens})`;
+                return;
+            }
+        } else {
+            if (anonTokens < HATCH_COST) {
+                hatchErrorEl.textContent = `Not enough tokens (need ${HATCH_COST}, have ${anonTokens}). Create an account for +1000 tokens!`;
+                return;
+            }
+            anonTokens -= HATCH_COST;
+            saveAnonTokens();
+            renderAuthArea();
+        }
+
+        grantDuck(duckType, selectedEgg.name, selectedEgg.color);
+    }
+
+    function showHatchAnimation(duckType) {
+        const emojiEl = document.getElementById('modalEmoji');
+
+        if (duckType.imageUrl) {
+            emojiEl.innerHTML = `<img src="${duckType.imageUrl}" style="width: 100px; height: 100px; image-rendering: pixelated;" alt="${duckType.name}">`;
+        } else {
+            emojiEl.textContent = duckType.emoji;
+        }
+
+        document.getElementById('modalDuckName').textContent = duckType.name;
+        const rarity = document.getElementById('modalRarity');
+        rarity.textContent = duckType.rarity.toUpperCase();
+        rarity.className = `modal-rarity-badge rarity-${duckType.rarity}`;
+        document.getElementById('modalPoints').textContent = `+${duckType.points} points`;
+        openModal('hatchModal');
+    }
+
+    function spawnDuck() {
+        if (userDucks.length === 0) return;
+        const farm = document.getElementById('farmBackground');
+        const randomDuck = userDucks[Math.floor(Math.random() * userDucks.length)];
+        const duck = document.createElement('div');
+
+        duck.className = Math.random() > 0.5 ? 'duck moving-left' : 'duck moving-right';
+        duck.style.top = Math.random() * 70 + '%';
+        duck.style.animationDelay = Math.random() * 2 + 's';
+
+        if (randomDuck.type.imageUrl) {
+            duck.innerHTML = `<img src="${randomDuck.type.imageUrl}" style="width: 40px; height: 40px; image-rendering: pixelated;" alt="${randomDuck.type.name}">`;
+        } else {
+            duck.textContent = randomDuck.type.emoji;
+        }
+
+        farm.appendChild(duck);
+        setTimeout(() => duck.remove(), 10000);
+    }
+
+    let selectedCardIndex = null; // which grid card currently has its action bar open
+
+    function getTeamButtonState(duckName) {
+        const inTeam = selectedTeam.includes(duckName);
+        const teamFull = selectedTeam.length >= 5;
+        if (inTeam) return { label: '✓ In Team', className: 'in-team', disabled: false };
+        if (teamFull) return { label: 'Team Full', className: '', disabled: true };
+        return { label: 'Add to Team', className: '', disabled: false };
+    }
+
+    function toggleTeamMember(duckName) {
+        const idx = selectedTeam.indexOf(duckName);
+        if (idx !== -1) {
+            selectedTeam.splice(idx, 1);
+        } else {
+            if (selectedTeam.length >= 5) return;
+            selectedTeam.push(duckName);
+        }
+        saveGame();
+        renderTeamSection();
+        renderCardGrid();
+    }
+
+    function toggleCardActionBar(idx) {
+        selectedCardIndex = (selectedCardIndex === idx) ? null : idx;
+        renderCardGrid();
+    }
+
+    function buildCardBodyHtml(type, count) {
+        return `
+            <div class="card-emoji">
+                ${type.imageUrl ? `<img src="${type.imageUrl}" style="width: 50px; height: 50px; image-rendering: pixelated;" alt="${type.name}">` : type.emoji}
+            </div>
+            <div class="card-name">${type.name}</div>
+            <div class="card-rarity rarity-${type.rarity}">${type.rarity.toUpperCase()}</div>
+            <div class="card-points">${type.points} pts</div>
+            <div class="card-count">×${count}</div>
+        `;
+    }
+
+    function renderTeamSection() {
+        const slotsContainer = document.getElementById('teamSlots');
+        if (!slotsContainer) return;
+
+        const slotsHtml = [];
+        for (let i = 0; i < 5; i++) {
+            const duckName = selectedTeam[i];
+            const member = duckName ? userDucks.find(d => d.type.name === duckName) : null;
+
+            if (member) {
+                slotsHtml.push(`
+                    <div class="team-slot filled">
+                        <div class="card in-team">
+                            ${buildCardBodyHtml(member.type, member.count)}
+                            <button class="team-slot-remove" data-duck-name="${member.type.name}" aria-label="Remove from team">✕</button>
+                        </div>
+                    </div>
+                `);
+            } else {
+                slotsHtml.push(`<div class="team-slot"><div class="team-slot-empty-label">Empty</div></div>`);
+            }
+        }
+
+        slotsContainer.innerHTML = slotsHtml.join('');
+        document.getElementById('teamCount').textContent = `${selectedTeam.length}/5`;
+
+        slotsContainer.querySelectorAll('.team-slot-remove').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleTeamMember(btn.dataset.duckName);
+            });
+        });
+    }
+
+    function renderCardGrid() {
+        const grid = document.getElementById('cardGrid');
+        grid.innerHTML = userDucks.map((duck, idx) => {
+            const teamState = getTeamButtonState(duck.type.name);
+            return `
+            <div class="card-wrapper" data-card-index="${idx}">
+                <div class="card ${teamState.className === 'in-team' ? 'in-team' : ''}">
+                    ${buildCardBodyHtml(duck.type, duck.count)}
+                </div>
+            </div>
+        `;
+        }).join('');
+
+        updateCardActionBar();
+    }
+
+    // A single shared action bar lives at the top level of the page (not nested
+    // inside a card) and is repositioned via JS to sit under whichever card is
+    // selected. It has to live outside .card-wrapper: that element has
+    // `perspective` set for the 3D tilt effect, and CSS perspective (like
+    // transform) makes an ancestor become the positioning origin for
+    // position:fixed descendants too — which was anchoring the bar to the
+    // card's own position in the page instead of the viewport, throwing it
+    // roughly a screen's height off.
+    function updateCardActionBar() {
+        const bar = document.getElementById('cardActionBar');
+        const duck = selectedCardIndex !== null ? userDucks[selectedCardIndex] : null;
+
+        if (!duck) {
+            bar.classList.add('hidden');
+            return;
+        }
+
+        const teamState = getTeamButtonState(duck.type.name);
+
+        const infoBtn = document.getElementById('cardActionInfoBtn');
+        infoBtn.onclick = (e) => {
+            e.stopPropagation();
+            const idx = selectedCardIndex;
+            selectedCardIndex = null;
+            updateCardActionBar();
+            inspectCard(idx);
+        };
+
+        const teamBtn = document.getElementById('cardActionTeamBtn');
+        teamBtn.className = `card-action-btn card-action-team ${teamState.className}`;
+        teamBtn.textContent = teamState.label;
+        teamBtn.disabled = teamState.disabled;
+        teamBtn.onclick = (e) => {
+            e.stopPropagation();
+            toggleTeamMember(duck.type.name);
+        };
+
+        bar.classList.remove('hidden');
+        positionOpenCardActionBar();
+    }
+
+    function positionOpenCardActionBar() {
+        if (selectedCardIndex === null) return;
+        const grid = document.getElementById('cardGrid');
+        const wrapper = grid.querySelector(`.card-wrapper[data-card-index="${selectedCardIndex}"]`);
+        const bar = document.getElementById('cardActionBar');
+        if (!wrapper || bar.classList.contains('hidden')) return;
+
+        const rect = wrapper.getBoundingClientRect();
+        bar.style.top = `${rect.bottom + 8}px`;
+        bar.style.left = `${rect.left + rect.width / 2}px`;
+    }
+
+    function renderCollection() {
+        renderTeamSection();
+        renderCardGrid();
+    }
+
+    // Card 3D-rotation drag + click-to-select are wired once (not per render)
+    // so re-rendering the grid on every team toggle doesn't stack listeners.
+    function initCollectionInteractions() {
+        let activeCard = null;
+        let isRotating = false;
+        let startX, startY, currentRotX = 0, currentRotY = 0;
+
+        window.addEventListener('resize', positionOpenCardActionBar);
+
+        document.addEventListener('mousedown', (e) => {
+            const cardWrapper = e.target.closest('.card-wrapper');
+            if (!cardWrapper) return;
+
+            const card = cardWrapper.querySelector('.card');
+            activeCard = { wrapper: cardWrapper, card: card };
+            isRotating = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            card.classList.remove('resetting');
+            card.style.transition = 'none';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isRotating || !activeCard) return;
+
+            const deltaX = e.clientX - startX;
+            const deltaY = e.clientY - startY;
+            currentRotY = deltaX * 2.5;
+            currentRotX = deltaY * 2.5;
+            activeCard.card.style.transform = `rotateX(${currentRotX}deg) rotateY(${currentRotY}deg)`;
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (!activeCard) return;
+
+            isRotating = false;
+            activeCard.card.classList.add('resetting');
+            activeCard.card.style.transition = 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            activeCard.card.style.transform = 'rotateX(0) rotateY(0)';
+            activeCard = null;
+        });
+
+        // Click a card to open its action bar (Info / Add to Team); click elsewhere to close it.
+        document.addEventListener('click', (e) => {
+            if (isRotating) return;
+
+            const cardWrapper = e.target.closest('.card-wrapper');
+            if (cardWrapper) {
+                const idx = parseInt(cardWrapper.dataset.cardIndex);
+                toggleCardActionBar(idx);
+                return;
+            }
+
+            if (selectedCardIndex !== null && e.target.closest('#collectionContent')) {
+                selectedCardIndex = null;
+                renderCardGrid();
+            }
+        });
+    }
+
+    function inspectCard(idx) {
+        const duck = userDucks[idx];
+        const display = document.getElementById('cardLargeDisplay');
+
+        display.innerHTML = `
+            <div class="card-large-emoji">
+                ${duck.type.imageUrl ? `<img src="${duck.type.imageUrl}" style="width: 80px; height: 80px; image-rendering: pixelated;" alt="${duck.type.name}">` : duck.type.emoji}
+            </div>
+            <div class="card-large-name">${duck.type.name}</div>
+            <div class="card-large-rarity rarity-${duck.type.rarity}">${duck.type.rarity.toUpperCase()}</div>
+            <div class="card-large-stats">
+                <div class="card-large-stat">
+                    <div class="card-large-stat-value">${duck.type.points}</div>
+                    <div class="card-large-stat-label">Points</div>
+                </div>
+                <div class="card-large-stat">
+                    <div class="card-large-stat-value">${duck.count}</div>
+                    <div class="card-large-stat-label">Owned</div>
+                </div>
+                <div class="card-large-stat">
+                    <div class="card-large-stat-value">${duck.egg}</div>
+                    <div class="card-large-stat-label">From</div>
+                </div>
+                <div class="card-large-stat">
+                    <div class="card-large-stat-value">${duck.obtained}</div>
+                    <div class="card-large-stat-label">Obtained</div>
+                </div>
+            </div>
+        `;
+
+        const cardLarge = display;
+        let inspectRotX = 0, inspectRotY = 0;
+
+        cardLarge.addEventListener('mousemove', (e) => {
+            cardLarge.classList.remove('resetting');
+            cardLarge.style.transition = 'none';
+            const rect = cardLarge.getBoundingClientRect();
+            const x = e.clientX - rect.left - rect.width / 2;
+            const y = e.clientY - rect.top - rect.height / 2;
+            inspectRotY = (x / rect.width) * 45;
+            inspectRotX = -(y / rect.height) * 45;
+            cardLarge.style.transform = `rotateX(${inspectRotX}deg) rotateY(${inspectRotY}deg)`;
+        });
+
+        cardLarge.addEventListener('mouseleave', () => {
+            cardLarge.classList.add('resetting');
+            cardLarge.style.transition = 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            cardLarge.style.transform = 'rotateX(0) rotateY(0)';
+        });
+
+        openModal('cardInspectionModal');
+    }
+
+    function renderDuckDisplay(duck) {
+        if (duck.imageUrl) {
+            return `<img src="${duck.imageUrl}" style="width: 48px; height: 48px; image-rendering: pixelated;" alt="${duck.name}">`;
+        }
+        return duck.emoji;
+    }
+
+    function resolveLeaderboardEntry(raw) {
+        const ducks = deserializeUserDucks(raw.userDucks || []);
+        const team = (raw.selectedTeam || [])
+            .map(name => ducks.find(d => d.type.name === name))
+            .filter(Boolean);
+        return {
+            username: raw.username,
+            duckCount: ducks.length,
+            totalPoints: calculateTotalPoints(ducks),
+            team
+        };
+    }
+
+    function showPlayerTeam(entry) {
+        document.getElementById('playerTeamTitle').textContent = `${entry.username}'s Team`;
+        const cardsContainer = document.getElementById('playerTeamCards');
+
+        if (entry.team.length === 0) {
+            cardsContainer.innerHTML = '<div class="player-team-empty">This player hasn\'t set a team yet.</div>';
+        } else {
+            cardsContainer.innerHTML = entry.team.map(d => `
+                <div class="card">${buildCardBodyHtml(d.type, d.count)}</div>
+            `).join('');
+        }
+
+        openModal('playerTeamModal');
+    }
+
+    async function renderLeaderboard() {
+        const list = document.getElementById('leaderboardList');
+        list.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>';
+
+        let entries;
+        try {
+            const res = await fetch(`${API_BASE}/leaderboard`);
+            if (!res.ok) throw new Error('Failed to load leaderboard');
+            const data = await res.json();
+            entries = (data.entries || []).map(resolveLeaderboardEntry);
+        } catch (e) {
+            console.warn('Failed to load leaderboard:', e);
+            list.innerHTML = '<div class="leaderboard-loading">Couldn\'t load the leaderboard. Try again later.</div>';
+            return;
+        }
+
+        entries.sort((a, b) => b.totalPoints - a.totalPoints);
+
+        if (entries.length === 0) {
+            list.innerHTML = '<div class="leaderboard-loading">No players yet — be the first to hatch a duck!</div>';
+            return;
+        }
+
+        list.innerHTML = entries.map((entry, idx) => {
+            let rankClass = '';
+            let rankText = idx + 1;
+            if (idx === 0) { rankClass = 'gold'; rankText = '👑'; }
+            else if (idx === 1) { rankClass = 'silver'; rankText = '🥈'; }
+            else if (idx === 2) { rankClass = 'bronze'; rankText = '🥉'; }
+
+            const isSelf = !!(currentUser && currentUser.username === entry.username);
+
+            return `
+                <div class="leaderboard-entry ${isSelf ? 'is-self' : ''}" data-idx="${idx}">
+                    <div class="leaderboard-rank ${rankClass}">${rankText}</div>
+                    <div class="leaderboard-user-info">
+                        <div class="leaderboard-user-name">${entry.username}${isSelf ? ' (You)' : ''}</div>
+                        <div class="leaderboard-user-meta">${entry.duckCount} ducks · ${entry.team.length}/5 team</div>
+                    </div>
+                    <div class="leaderboard-points">${entry.totalPoints}</div>
+                </div>
+            `;
+        }).join('');
+
+        list.querySelectorAll('.leaderboard-entry').forEach(el => {
+            el.addEventListener('click', () => showPlayerTeam(entries[parseInt(el.dataset.idx)]));
+        });
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+
+        document.getElementById('hatchContent').classList.toggle('hidden', tab !== 'hatch');
+        document.getElementById('collectionContent').classList.toggle('hidden', tab !== 'collection');
+        document.getElementById('leaderboardContent').classList.toggle('hidden', tab !== 'leaderboard');
+        document.getElementById('shopContent').classList.toggle('hidden', tab !== 'shop');
+
+        if (tab !== 'collection') selectedCardIndex = null;
+        if (tab === 'collection') renderCollection();
+        if (tab === 'leaderboard') renderLeaderboard();
+        if (tab === 'shop') renderShop();
+    }
+
+    /* ============================================
+       LOCAL STORAGE PERSISTENCE
+       ============================================ */
+
+    const STORAGE_KEY_DUCKS = 'duck_rng_user_ducks';
+    const STORAGE_KEY_EGG_INDEX = 'duck_rng_last_egg';
+    const STORAGE_KEY_SETTINGS = 'duck_rng_settings';
+    const STORAGE_KEY_TEAM = 'duck_rng_team';
+    const STORAGE_KEY_ANON_TOKENS = 'duck_rng_anon_tokens';
+    const ANON_STARTING_TOKENS = 1000;
+
+    // Anonymous play gets its own local-only token balance, separate from an
+    // account's server-tracked tokens — it's never uploaded when signing up,
+    // since accounts always start fresh with their own 1000-token bonus.
+    let anonTokens = ANON_STARTING_TOKENS;
+
+    function loadAnonTokens() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_ANON_TOKENS);
+            if (saved !== null && !isNaN(parseInt(saved))) {
+                anonTokens = parseInt(saved);
+            }
+        } catch (e) {
+            console.warn('Failed to load anonymous token balance:', e);
+        }
+    }
+
+    function saveAnonTokens() {
+        try {
+            localStorage.setItem(STORAGE_KEY_ANON_TOKENS, String(anonTokens));
+        } catch (e) {
+            console.warn('Failed to save anonymous token balance:', e);
+        }
+    }
+
+    let settings = {
+        theme: 'light',
+        animationSpeed: 1
+    };
+
+    function scaledDelay(ms) {
+        return ms / settings.animationSpeed;
+    }
+
+    function loadSettings() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed.theme === 'light' || parsed.theme === 'dark') settings.theme = parsed.theme;
+                if ([0.5, 1, 2].includes(parsed.animationSpeed)) settings.animationSpeed = parsed.animationSpeed;
+            }
+        } catch (e) {
+            console.warn('Failed to load settings:', e);
+        }
+        applySettings();
+    }
+
+    function saveSettings() {
+        try {
+            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+        } catch (e) {
+            console.warn('Failed to save settings:', e);
+        }
+    }
+
+    function applySettings() {
+        document.documentElement.setAttribute('data-theme', settings.theme);
+        document.documentElement.style.setProperty('--duration-scale', String(1 / settings.animationSpeed));
+        document.querySelectorAll('.settings-option-btn').forEach(btn => {
+            const isActive = (btn.dataset.setting === 'theme' && btn.dataset.value === settings.theme)
+                || (btn.dataset.setting === 'animationSpeed' && parseFloat(btn.dataset.value) === settings.animationSpeed);
+            btn.classList.toggle('active', isActive);
+        });
+    }
+
+    function serializeUserDucks() {
+        return userDucks.map(d => ({
+            typeName: d.type.name,
+            count: d.count,
+            egg: d.egg,
+            obtained: d.obtained
+        }));
+    }
+
+    function deserializeUserDucks(serialized) {
+        return serialized
+            .map(d => ({
+                type: allDucks.find(t => t.name === d.typeName),
+                count: d.count,
+                egg: d.egg,
+                obtained: d.obtained
+            }))
+            .filter(d => d.type); // drop entries whose duck type no longer exists
+    }
+
+    function saveGame() {
+        try {
+            localStorage.setItem(STORAGE_KEY_DUCKS, JSON.stringify(serializeUserDucks()));
+            localStorage.setItem(STORAGE_KEY_EGG_INDEX, String(currentEggIndex));
+            localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(selectedTeam));
+        } catch (e) {
+            console.warn('Failed to save game:', e);
+        }
+
+        if (authToken) {
+            pushGameData().catch(e => console.warn('Failed to sync game data to server:', e));
+        }
+    }
+
+    function loadGame() {
+        try {
+            const savedDucks = localStorage.getItem(STORAGE_KEY_DUCKS);
+            const savedEggIndex = localStorage.getItem(STORAGE_KEY_EGG_INDEX);
+            const savedTeam = localStorage.getItem(STORAGE_KEY_TEAM);
+
+            if (savedDucks) {
+                userDucks = deserializeUserDucks(JSON.parse(savedDucks));
+            } else {
+                initializeUserDucks();
+            }
+
+            if (savedEggIndex !== null && !isNaN(parseInt(savedEggIndex))) {
+                const idx = parseInt(savedEggIndex);
+                if (idx >= 0 && idx < eggs.length) {
+                    currentEggIndex = idx;
+                }
+            }
+
+            selectedTeam = savedTeam ? JSON.parse(savedTeam) : [];
+            pruneSelectedTeam();
+        } catch (e) {
+            console.warn('Failed to load saved game, starting fresh:', e);
+            initializeUserDucks();
+            selectedTeam = [];
+        }
+    }
+
+    /* ============================================
+       AUTHENTICATION
+       ============================================ */
+
+    const API_BASE = 'http://localhost:5000/api';
+    const STORAGE_KEY_TOKEN = 'duck_rng_token';
+
+    let currentUser = null;
+    let authToken = null;
+
+    function renderAuthArea() {
+        const area = document.getElementById('authArea');
+        if (currentUser) {
+            area.innerHTML = `
+                <button class="token-badge" id="tokenBadge">🪙 ${currentUser.tokens}</button>
+                <button class="daily-reward-btn ${currentUser.dailyRewardAvailable ? 'available' : ''}" id="dailyRewardBtn" aria-label="Daily Reward">🎁</button>
+                <span class="auth-username">${currentUser.username || currentUser.email}</span>
+                <button class="auth-btn" id="logoutBtn">Logout</button>
+            `;
+            document.getElementById('logoutBtn').addEventListener('click', clearAuth);
+            document.getElementById('tokenBadge').addEventListener('click', () => switchTab('shop'));
+            document.getElementById('dailyRewardBtn').addEventListener('click', openDailyRewardModal);
+        } else {
+            area.innerHTML = `
+                <button class="token-badge" id="anonTokenBadge">🪙 ${anonTokens}</button>
+                <span class="signup-incentive">🎉 +1000 with an account</span>
+                <button class="auth-btn" id="logInBtn">Log In</button>
+                <button class="auth-btn primary" id="signUpBtn">Sign Up</button>
+            `;
+            document.getElementById('logInBtn').addEventListener('click', () => showAuthModal('loginModal'));
+            document.getElementById('signUpBtn').addEventListener('click', () => showAuthModal('registerModal'));
+            document.getElementById('anonTokenBadge').addEventListener('click', () => switchTab('shop'));
+        }
+    }
+
+    function saveAuth(token, user) {
+        authToken = token;
+        currentUser = user;
+        try {
+            localStorage.setItem(STORAGE_KEY_TOKEN, token);
+        } catch (e) {
+            console.warn('Failed to persist auth token:', e);
+        }
+        renderAuthArea();
+    }
+
+    function clearAuth() {
+        authToken = null;
+        currentUser = null;
+        try {
+            localStorage.removeItem(STORAGE_KEY_TOKEN);
+        } catch (e) {
+            console.warn('Failed to clear auth token:', e);
+        }
+        renderAuthArea();
+
+        // Reset to a fresh anonymous state so this account's collection/team can't
+        // leak into whatever account logs in next on this browser.
+        initializeUserDucks();
+        currentEggIndex = 0;
+        selectedTeam = [];
+        try {
+            localStorage.setItem(STORAGE_KEY_DUCKS, JSON.stringify(serializeUserDucks()));
+            localStorage.setItem(STORAGE_KEY_EGG_INDEX, String(currentEggIndex));
+            localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(selectedTeam));
+        } catch (e) {
+            console.warn('Failed to reset local game state:', e);
+        }
+        renderHatchEggs();
+        if (currentTab === 'collection') renderCollection();
+        if (currentTab === 'shop') renderShop();
+    }
+
+    async function apiRegister(email, username, password, confirmPassword) {
+        const res = await fetch(`${API_BASE}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, username, password, confirmPassword })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Registration failed');
+        return data;
+    }
+
+    async function apiLogin(identifier, password) {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Login failed');
+        return data;
+    }
+
+    async function fetchProfile(token) {
+        const res = await fetch(`${API_BASE}/user/profile`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Invalid session');
+        return res.json();
+    }
+
+    async function spendTokens(amount) {
+        if (!authToken) throw new Error('Not logged in');
+
+        const res = await fetch(`${API_BASE}/user/tokens/spend`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${authToken}`
+            },
+            body: JSON.stringify({ amount })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to spend tokens');
+
+        currentUser.tokens = data.tokens;
+        renderAuthArea();
+        return data.tokens;
+    }
+
+    const DAILY_REWARD_TIERS = [50, 50, 100, 100, 150, 150, 500];
+
+    function openDailyRewardModal() {
+        renderDailyRewardModal();
+        openModal('dailyRewardModal');
+    }
+
+    function renderDailyRewardModal() {
+        document.getElementById('dailyRewardError').textContent = '';
+
+        const streak = currentUser.dailyStreak || 0;
+        const available = currentUser.dailyRewardAvailable;
+        const nextDay = available ? (streak >= 7 ? 1 : streak + 1) : streak;
+
+        document.getElementById('dailyRewardStreak').textContent = `Day ${nextDay} of 7`;
+        document.getElementById('dailyRewardDays').innerHTML = DAILY_REWARD_TIERS.map((reward, i) => {
+            const day = i + 1;
+            let cls = '';
+            if (day < nextDay || (!available && day <= streak)) cls = 'claimed';
+            else if (day === nextDay && available) cls = 'today';
+            return `<div class="daily-reward-day ${cls}">${day}</div>`;
+        }).join('');
+
+        const btn = document.getElementById('dailyRewardClaimBtn');
+        if (available) {
+            btn.disabled = false;
+            btn.textContent = `Claim ${DAILY_REWARD_TIERS[nextDay - 1]} 🪙`;
+        } else {
+            btn.disabled = true;
+            btn.textContent = 'Come back tomorrow!';
+        }
+    }
+
+    async function claimDailyReward() {
+        const errorEl = document.getElementById('dailyRewardError');
+        errorEl.textContent = '';
+
+        try {
+            const res = await fetch(`${API_BASE}/user/daily-reward/claim`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${authToken}` }
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to claim reward');
+
+            currentUser.tokens = data.tokens;
+            currentUser.dailyStreak = data.streak;
+            currentUser.dailyRewardAvailable = false;
+            renderAuthArea();
+            renderDailyRewardModal();
+        } catch (e) {
+            errorEl.textContent = e.message;
+        }
+    }
+
+    function renderShop() {
+        const body = document.getElementById('shopBody');
+
+        if (!currentUser) {
+            body.innerHTML = `
+                <div class="shop-locked">
+                    <div>Create an account to access the shop!</div>
+                    <div class="shop-locked-bonus">🎉 +1000 tokens when you sign up</div>
+                    <div class="shop-locked-buttons">
+                        <button class="auth-btn primary" id="shopSignUpBtn">Sign Up</button>
+                        <button class="auth-btn" id="shopLogInBtn">Log In</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('shopSignUpBtn').addEventListener('click', () => showAuthModal('registerModal'));
+            document.getElementById('shopLogInBtn').addEventListener('click', () => showAuthModal('loginModal'));
+            return;
+        }
+
+        const canAfford = currentUser.tokens >= PREMIUM_EGG_COST;
+        body.innerHTML = `
+            <div class="shop-item">
+                <div class="shop-item-emoji">🥚✨</div>
+                <div class="shop-item-name">Premium Egg</div>
+                <div class="shop-item-desc">Guaranteed rare or better duck!</div>
+                <div class="shop-item-price">${PREMIUM_EGG_COST} 🪙</div>
+                <button class="hatch-button" id="buyPremiumEggBtn" ${canAfford ? '' : 'disabled'}>${canAfford ? 'Buy' : 'Not enough tokens'}</button>
+                <div class="auth-error" id="shopError"></div>
+            </div>
+        `;
+        document.getElementById('buyPremiumEggBtn').addEventListener('click', buyPremiumEgg);
+    }
+
+    async function buyPremiumEgg() {
+        const errorEl = document.getElementById('shopError');
+        errorEl.textContent = '';
+
+        try {
+            await spendTokens(PREMIUM_EGG_COST);
+        } catch (e) {
+            errorEl.textContent = e.message;
+            return;
+        }
+
+        renderShop();
+        switchTab('hatch');
+
+        const premiumPool = allDucks.filter(d => ['rare', 'epic', 'legendary'].includes(d.rarity));
+        const duckType = premiumPool[Math.floor(Math.random() * premiumPool.length)];
+        grantDuck(duckType, 'Premium Egg', PREMIUM_EGG_COLOR);
+    }
+
+    async function fetchGameData() {
+        const res = await fetch(`${API_BASE}/user/game-data`, {
+            headers: { Authorization: `Bearer ${authToken}` }
+        });
+        if (!res.ok) throw new Error('Failed to fetch game data');
+        return res.json();
+    }
+
+    async function pushGameData() {
+        const res = await fetch(`${API_BASE}/user/game-data`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${authToken}`
+            },
+            body: JSON.stringify({ userDucks: serializeUserDucks(), currentEggIndex, selectedTeam })
+        });
+        if (!res.ok) throw new Error('Failed to save game data');
+        return res.json();
+    }
+
+    async function syncGameDataFromServer() {
+        try {
+            const data = await fetchGameData();
+
+            if (data.exists) {
+                // This account already has a save — it's the source of truth.
+                userDucks = deserializeUserDucks(data.userDucks);
+                if (typeof data.currentEggIndex === 'number' && data.currentEggIndex >= 0 && data.currentEggIndex < eggs.length) {
+                    currentEggIndex = data.currentEggIndex;
+                }
+                selectedTeam = Array.isArray(data.selectedTeam) ? data.selectedTeam : [];
+                pruneSelectedTeam();
+            } else {
+                // First time this account has synced — upload whatever was played locally/anonymously.
+                await pushGameData();
+            }
+
+            localStorage.setItem(STORAGE_KEY_DUCKS, JSON.stringify(serializeUserDucks()));
+            localStorage.setItem(STORAGE_KEY_EGG_INDEX, String(currentEggIndex));
+            localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(selectedTeam));
+            renderHatchEggs();
+            if (currentTab === 'collection') renderCollection();
+            if (currentTab === 'shop') renderShop();
+        } catch (e) {
+            console.warn('Failed to sync game data:', e);
+        }
+    }
+
+    async function loadAuth() {
+        let token;
+        try {
+            token = localStorage.getItem(STORAGE_KEY_TOKEN);
+        } catch (e) {
+            return;
+        }
+        if (!token) return;
+
+        try {
+            const user = await fetchProfile(token);
+            authToken = token;
+            currentUser = user;
+            renderAuthArea();
+            await syncGameDataFromServer();
+        } catch (e) {
+            clearAuth();
+        }
+    }
+
+    function showAuthModal(id) {
+        closeModal('registerModal');
+        closeModal('loginModal');
+        document.getElementById('registerError').textContent = '';
+        document.getElementById('loginError').textContent = '';
+        openModal(id);
+    }
+
+    function hideAuthModals() {
+        closeModal('registerModal');
+        closeModal('loginModal');
+    }
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('registerEmail').value.trim();
+        const username = document.getElementById('registerUsername').value.trim();
+        const password = document.getElementById('registerPassword').value;
+        const confirmPassword = document.getElementById('registerConfirmPassword').value;
+        const errorEl = document.getElementById('registerError');
+        const submitBtn = document.getElementById('registerSubmit');
+
+        errorEl.textContent = '';
+        submitBtn.disabled = true;
+        try {
+            const data = await apiRegister(email, username, password, confirmPassword);
+            saveAuth(data.token, data.user);
+            await syncGameDataFromServer();
+            document.getElementById('registerForm').reset();
+            hideAuthModals();
+        } catch (err) {
+            errorEl.textContent = err.message;
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const identifier = document.getElementById('loginIdentifier').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        const errorEl = document.getElementById('loginError');
+        const submitBtn = document.getElementById('loginSubmit');
+
+        errorEl.textContent = '';
+        submitBtn.disabled = true;
+        try {
+            const data = await apiLogin(identifier, password);
+            saveAuth(data.token, data.user);
+            await syncGameDataFromServer();
+            document.getElementById('loginForm').reset();
+            hideAuthModals();
+        } catch (err) {
+            errorEl.textContent = err.message;
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
+    document.getElementById('registerClose').addEventListener('click', hideAuthModals);
+    document.getElementById('loginClose').addEventListener('click', hideAuthModals);
+    document.getElementById('switchToLogin').addEventListener('click', () => showAuthModal('loginModal'));
+    document.getElementById('switchToRegister').addEventListener('click', () => showAuthModal('registerModal'));
+
+    // Event Listeners
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+        tab.addEventListener('click', (e) => switchTab(e.target.dataset.tab));
+    });
+
+    // ESC closes whatever's on top (a modal, or the card action bar) before
+    // falling back to returning to the main menu.
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+
+        if (closeTopModal()) return;
+
+        if (selectedCardIndex !== null) {
+            selectedCardIndex = null;
+            renderCardGrid();
+            return;
+        }
+
+        switchTab('hatch');
+    });
+
+    document.getElementById('prevBtn').addEventListener('click', () => {
+        currentEggIndex = (currentEggIndex - 1 + eggs.length) % eggs.length;
+        renderHatchEggs();
+        saveGame();
+    });
+
+    document.getElementById('nextBtn').addEventListener('click', () => {
+        currentEggIndex = (currentEggIndex + 1) % eggs.length;
+        renderHatchEggs();
+        saveGame();
+    });
+
+    document.getElementById('hatchBtn').addEventListener('click', createDuck);
+
+    document.getElementById('collectionClose').addEventListener('click', () => switchTab('hatch'));
+    document.getElementById('leaderboardClose').addEventListener('click', () => switchTab('hatch'));
+    document.getElementById('shopClose').addEventListener('click', () => switchTab('hatch'));
+
+    // Clicking the opaque background of a full-page tab (not its actual content)
+    // closes it too, same as clicking its ✕ button.
+    ['collectionContent', 'cardGrid', 'leaderboardContent', 'leaderboardList', 'shopContent', 'shopBody'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', (e) => {
+            if (e.target === el) switchTab('hatch');
+        });
+    });
+    document.getElementById('dailyRewardClose').addEventListener('click', () => closeModal('dailyRewardModal'));
+    document.getElementById('dailyRewardClaimBtn').addEventListener('click', claimDailyReward);
+    document.getElementById('cardInspectionClose').addEventListener('click', () => closeModal('cardInspectionModal'));
+    document.getElementById('cardInspectionModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('cardInspectionModal')) {
+            closeModal('cardInspectionModal');
+        }
+    });
+    document.getElementById('modalClose').addEventListener('click', () => closeModal('hatchModal'));
+    document.getElementById('modalConfirm').addEventListener('click', () => closeModal('hatchModal'));
+
+    document.getElementById('playerTeamClose').addEventListener('click', () => closeModal('playerTeamModal'));
+    document.getElementById('playerTeamModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('playerTeamModal')) {
+            closeModal('playerTeamModal');
+        }
+    });
+
+    document.getElementById('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
+    document.getElementById('settingsClose').addEventListener('click', () => closeModal('settingsModal'));
+    document.getElementById('settingsDone').addEventListener('click', () => closeModal('settingsModal'));
+
+    document.querySelectorAll('.settings-option-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.setting;
+            const rawValue = btn.dataset.value;
+            settings[key] = key === 'animationSpeed' ? parseFloat(rawValue) : rawValue;
+            applySettings();
+            saveSettings();
+        });
+    });
+
+    // Initialize
+    loadSettings();
+    loadGame();
+    loadAnonTokens();
+    document.getElementById('hatchBtn').textContent = `Hatch Egg — ${HATCH_COST} 🪙`;
+    renderHatchEggs();
+    renderAuthArea();
+    initCollectionInteractions();
+    loadAuth();
+    setInterval(spawnDuck, 3000);
+</script>
+
+</body>
+</html>
