@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Password reset links carry a one-time token in the URL query string;
+         no-referrer keeps that token out of any Referer header this page
+         would otherwise send when loading external resources. -->
+    <meta name="referrer" content="no-referrer">
     <title>Duck RNG</title>
     <style>
         * {
@@ -1381,6 +1385,27 @@
             min-height: 16px;
         }
 
+        .auth-success {
+            font-size: 13px;
+            color: #22c55e;
+            margin-top: 4px;
+            margin-bottom: 8px;
+            min-height: 16px;
+        }
+
+        .auth-forgot-link {
+            display: block;
+            text-align: right;
+            background: none;
+            border: none;
+            color: var(--muted-color);
+            font-size: 12px;
+            cursor: pointer;
+            text-decoration: underline;
+            padding: 0;
+            margin: -4px 0 12px;
+        }
+
         .auth-submit-btn {
             width: 100%;
             padding: 12px;
@@ -1612,12 +1637,56 @@
                 <label class="auth-label" for="loginPassword">Password</label>
                 <input class="auth-input" type="password" id="loginPassword" autocomplete="current-password" required>
             </div>
+            <button type="button" class="auth-forgot-link" id="forgotPasswordLink">Forgot password?</button>
             <div class="auth-error" id="loginError"></div>
             <button type="submit" class="auth-submit-btn" id="loginSubmit">Log In</button>
         </form>
         <div class="auth-switch">
             Need an account? <button class="auth-switch-link" id="switchToRegister">Sign Up</button>
         </div>
+    </div>
+</div>
+
+<!-- Forgot Password Modal -->
+<div id="forgotPasswordModal" class="hatch-modal hidden">
+    <div class="modal-content auth-modal-content">
+        <button class="card-inspection-close" id="forgotPasswordClose">✕</button>
+        <div class="auth-modal-title">Reset Password</div>
+        <form id="forgotPasswordForm">
+            <div class="auth-form-group">
+                <label class="auth-label" for="forgotPasswordIdentifier">Email or Username</label>
+                <input class="auth-input" type="text" id="forgotPasswordIdentifier" autocomplete="username" required>
+                <div class="auth-hint">We'll send a reset link if an account matches.</div>
+            </div>
+            <div class="auth-error" id="forgotPasswordError"></div>
+            <div class="auth-success" id="forgotPasswordSuccess"></div>
+            <button type="submit" class="auth-submit-btn" id="forgotPasswordSubmit">Send Reset Link</button>
+        </form>
+        <div class="auth-switch">
+            <button class="auth-switch-link" id="backToLoginFromForgot">Back to Log In</button>
+        </div>
+    </div>
+</div>
+
+<!-- Reset Password Modal (opened automatically via ?resetToken=... in the URL) -->
+<div id="resetPasswordModal" class="hatch-modal hidden">
+    <div class="modal-content auth-modal-content">
+        <button class="card-inspection-close" id="resetPasswordClose">✕</button>
+        <div class="auth-modal-title">Choose a New Password</div>
+        <form id="resetPasswordForm">
+            <div class="auth-form-group">
+                <label class="auth-label" for="resetPasswordNew">New Password</label>
+                <input class="auth-input" type="password" id="resetPasswordNew" autocomplete="new-password" required>
+                <div class="auth-hint">At least 8 characters, including a number</div>
+            </div>
+            <div class="auth-form-group">
+                <label class="auth-label" for="resetPasswordConfirm">Confirm Password</label>
+                <input class="auth-input" type="password" id="resetPasswordConfirm" autocomplete="new-password" required>
+            </div>
+            <div class="auth-error" id="resetPasswordError"></div>
+            <div class="auth-success" id="resetPasswordSuccess"></div>
+            <button type="submit" class="auth-submit-btn" id="resetPasswordSubmit">Reset Password</button>
+        </form>
     </div>
 </div>
 
@@ -2451,6 +2520,7 @@
 
     let currentUser = null;
     let authToken = null;
+    let pendingResetToken = null;
 
     function renderAuthArea() {
         const area = document.getElementById('authArea');
@@ -2534,6 +2604,28 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Login failed');
+        return data;
+    }
+
+    async function apiForgotPassword(identifier) {
+        const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to request password reset');
+        return data;
+    }
+
+    async function apiResetPassword(token, newPassword, confirmPassword) {
+        const res = await fetch(`${API_BASE}/auth/reset-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, newPassword, confirmPassword })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to reset password');
         return data;
     }
 
@@ -2740,17 +2832,40 @@
         }
     }
 
+    function checkForPasswordResetLink() {
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('resetToken');
+        if (!token) return;
+
+        pendingResetToken = token;
+        // Strip the token from the URL immediately so it can't be re-triggered
+        // by a refresh or leaked via a copy-pasted/shared link.
+        params.delete('resetToken');
+        const newSearch = params.toString();
+        const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl);
+
+        document.getElementById('resetPasswordForm').classList.remove('hidden');
+        document.getElementById('resetPasswordError').textContent = '';
+        document.getElementById('resetPasswordSuccess').textContent = '';
+        openModal('resetPasswordModal');
+    }
+
     function showAuthModal(id) {
         closeModal('registerModal');
         closeModal('loginModal');
+        closeModal('forgotPasswordModal');
         document.getElementById('registerError').textContent = '';
         document.getElementById('loginError').textContent = '';
+        document.getElementById('forgotPasswordError').textContent = '';
+        document.getElementById('forgotPasswordSuccess').textContent = '';
         openModal(id);
     }
 
     function hideAuthModals() {
         closeModal('registerModal');
         closeModal('loginModal');
+        closeModal('forgotPasswordModal');
     }
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
@@ -2799,8 +2914,57 @@
         }
     });
 
+    document.getElementById('forgotPasswordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const identifier = document.getElementById('forgotPasswordIdentifier').value.trim();
+        const errorEl = document.getElementById('forgotPasswordError');
+        const successEl = document.getElementById('forgotPasswordSuccess');
+        const submitBtn = document.getElementById('forgotPasswordSubmit');
+
+        errorEl.textContent = '';
+        successEl.textContent = '';
+        submitBtn.disabled = true;
+        try {
+            const data = await apiForgotPassword(identifier);
+            successEl.textContent = data.message;
+            document.getElementById('forgotPasswordForm').reset();
+        } catch (err) {
+            errorEl.textContent = err.message;
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
+    document.getElementById('resetPasswordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const newPassword = document.getElementById('resetPasswordNew').value;
+        const confirmPassword = document.getElementById('resetPasswordConfirm').value;
+        const errorEl = document.getElementById('resetPasswordError');
+        const successEl = document.getElementById('resetPasswordSuccess');
+        const submitBtn = document.getElementById('resetPasswordSubmit');
+
+        errorEl.textContent = '';
+        successEl.textContent = '';
+        submitBtn.disabled = true;
+        try {
+            const data = await apiResetPassword(pendingResetToken, newPassword, confirmPassword);
+            successEl.textContent = data.message;
+            document.getElementById('resetPasswordForm').reset();
+            document.getElementById('resetPasswordForm').classList.add('hidden');
+            pendingResetToken = null;
+        } catch (err) {
+            errorEl.textContent = err.message;
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
     document.getElementById('registerClose').addEventListener('click', hideAuthModals);
     document.getElementById('loginClose').addEventListener('click', hideAuthModals);
+    document.getElementById('forgotPasswordClose').addEventListener('click', hideAuthModals);
+    document.getElementById('resetPasswordClose').addEventListener('click', () => closeModal('resetPasswordModal'));
+    document.getElementById('forgotPasswordLink').addEventListener('click', () => showAuthModal('forgotPasswordModal'));
+    document.getElementById('backToLoginFromForgot').addEventListener('click', () => showAuthModal('loginModal'));
     document.getElementById('switchToLogin').addEventListener('click', () => showAuthModal('loginModal'));
     document.getElementById('switchToRegister').addEventListener('click', () => showAuthModal('registerModal'));
 
@@ -2892,6 +3056,7 @@
     renderAuthArea();
     initCollectionInteractions();
     loadAuth();
+    checkForPasswordResetLink();
     setInterval(spawnDuck, 3000);
 </script>
 

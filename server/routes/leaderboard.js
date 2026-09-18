@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/database');
+const logger = require('../utils/logger');
 
 const router = express.Router();
 
@@ -21,7 +22,7 @@ router.get('/', async (req, res) => {
             }))
         });
     } catch (err) {
-        console.error('Leaderboard fetch error:', err);
+        logger.error(`Leaderboard fetch error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to fetch leaderboard' });
     }
 });

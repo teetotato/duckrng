@@ -25,3 +25,18 @@ ALTER TABLE game_data ADD COLUMN IF NOT EXISTS selected_team JSONB NOT NULL DEFA
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens INT NOT NULL DEFAULT 1000;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_streak INT NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily_claim DATE;
+-- Bumped whenever the password changes, so JWTs issued before a reset stop
+-- being accepted instead of staying valid until they naturally expire.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash VARCHAR(255) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  used_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS password_resets_user_id_idx ON password_resets (user_id);
+CREATE INDEX IF NOT EXISTS password_resets_token_hash_idx ON password_resets (token_hash);

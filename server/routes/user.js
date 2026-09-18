@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
+const logger = require('../utils/logger');
 
 const router = express.Router();
 
@@ -41,7 +42,7 @@ router.get('/profile', requireAuth, async (req, res) => {
             dailyRewardAvailable: lastClaim !== todayUTC()
         });
     } catch (err) {
-        console.error('Profile fetch error:', err);
+        logger.error(`Profile fetch error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to fetch profile' });
     }
 });
@@ -65,7 +66,7 @@ router.post('/tokens/spend', requireAuth, async (req, res) => {
 
         res.json({ tokens: result.rows[0].tokens });
     } catch (err) {
-        console.error('Token spend error:', err);
+        logger.error(`Token spend error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to spend tokens' });
     }
 });
@@ -105,7 +106,7 @@ router.post('/daily-reward/claim', requireAuth, async (req, res) => {
 
         res.json({ tokens: newTokens, streak: newStreak, reward });
     } catch (err) {
-        console.error('Daily reward claim error:', err);
+        logger.error(`Daily reward claim error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to claim daily reward' });
     }
 });
@@ -129,7 +130,7 @@ router.get('/game-data', requireAuth, async (req, res) => {
             selectedTeam: row.selected_team
         });
     } catch (err) {
-        console.error('Game data fetch error:', err);
+        logger.error(`Game data fetch error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to fetch game data' });
     }
 });
@@ -157,7 +158,7 @@ router.put('/game-data', requireAuth, async (req, res) => {
 
         res.json({ saved: true, timestamp: new Date().toISOString() });
     } catch (err) {
-        console.error('Game data save error:', err);
+        logger.error(`Game data save error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to save game data' });
     }
 });
