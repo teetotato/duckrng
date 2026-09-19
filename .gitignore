@@ -3,3 +3,10 @@ node_modules/
 *.pid
 *.log
 .claude/settings.local.json
+.cf-pages-deploy/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
