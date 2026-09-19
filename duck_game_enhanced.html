@@ -2515,7 +2515,14 @@
        AUTHENTICATION
        ============================================ */
 
-    const API_BASE = 'http://localhost:5000/api';
+    // TODO: once the backend is deployed, replace this placeholder with its
+    // real https:// URL. Local dev (file:// or localhost) keeps hitting the
+    // local server automatically either way.
+    const PRODUCTION_API_BASE = 'https://REPLACE-WITH-YOUR-DEPLOYED-BACKEND-URL/api';
+    const isLocalDev = location.protocol === 'file:'
+        || location.hostname === 'localhost'
+        || location.hostname === '127.0.0.1';
+    const API_BASE = isLocalDev ? 'http://localhost:5000/api' : PRODUCTION_API_BASE;
     const STORAGE_KEY_TOKEN = 'duck_rng_token';
 
     let currentUser = null;
