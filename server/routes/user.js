@@ -119,7 +119,7 @@ router.post('/daily-reward/claim', requireAuth, async (req, res) => {
 router.get('/game-data', requireAuth, async (req, res) => {
     try {
         const result = await pool.query(
-            'SELECT user_ducks, current_egg_index, selected_team FROM game_data WHERE user_id = $1',
+            'SELECT user_ducks, current_egg_index, selected_team, epic_pity_count, legendary_pity_count FROM game_data WHERE user_id = $1',
             [req.user.userId]
         );
 
@@ -132,7 +132,9 @@ router.get('/game-data', requireAuth, async (req, res) => {
             exists: true,
             userDucks: row.user_ducks,
             currentEggIndex: row.current_egg_index,
-            selectedTeam: row.selected_team
+            selectedTeam: row.selected_team,
+            epicPityCount: row.epic_pity_count,
+            legendaryPityCount: row.legendary_pity_count
         });
     } catch (err) {
         logger.error(`Game data fetch error: ${err.stack || err.message}`);
@@ -140,8 +142,15 @@ router.get('/game-data', requireAuth, async (req, res) => {
     }
 });
 
+// A non-negative integer, or 0 if missing/malformed — pity counters are
+// low-stakes (worst case a client resets its own progress toward a
+// guarantee), so this defaults rather than rejecting the whole save.
+function toPityCount(value) {
+    return Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
 router.put('/game-data', requireAuth, async (req, res) => {
-    const { userDucks, currentEggIndex, selectedTeam } = req.body || {};
+    const { userDucks, currentEggIndex, selectedTeam, epicPityCount, legendaryPityCount } = req.body || {};
 
     if (!Array.isArray(userDucks) || typeof currentEggIndex !== 'number' || !Array.isArray(selectedTeam)) {
         return res.status(400).json({
@@ -152,19 +161,48 @@ router.put('/game-data', requireAuth, async (req, res) => {
         return res.status(400).json({ error: `selectedTeam cannot have more than ${MAX_TEAM_SIZE} members` });
     }
 
+    const epicPity = toPityCount(epicPityCount);
+    const legendaryPity = toPityCount(legendaryPityCount);
+
     try {
         await pool.query(
-            `INSERT INTO game_data (user_id, user_ducks, current_egg_index, selected_team)
-             VALUES ($1, $2, $3, $4)
+            `INSERT INTO game_data (user_id, user_ducks, current_egg_index, selected_team, epic_pity_count, legendary_pity_count)
+             VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (user_id)
-             DO UPDATE SET user_ducks = $2, current_egg_index = $3, selected_team = $4, updated_at = NOW()`,
-            [req.user.userId, JSON.stringify(userDucks), currentEggIndex, JSON.stringify(selectedTeam)]
+             DO UPDATE SET user_ducks = $2, current_egg_index = $3, selected_team = $4,
+                           epic_pity_count = $5, legendary_pity_count = $6, updated_at = NOW()`,
+            [req.user.userId, JSON.stringify(userDucks), currentEggIndex, JSON.stringify(selectedTeam), epicPity, legendaryPity]
         );
 
         res.json({ saved: true, timestamp: new Date().toISOString() });
     } catch (err) {
         logger.error(`Game data save error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to save game data' });
+    }
+});
+
+const DEBUG_TOKEN_GRANT = 1000;
+
+// Backs the client's "duckrng1423" secret shortcut — a quick way to top up
+// tokens while testing the shop/hatching locally without a real Stripe
+// purchase each time. Disabled outside dev/test: the trigger string still
+// ships in the client file (nothing in a single-file frontend is truly
+// hidden), but since this route 404s in production, finding it there can't
+// be used to mint real economic value once the shop is live.
+router.post('/debug/grant-tokens', requireAuth, async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+        return res.status(404).json({ error: 'Not found' });
+    }
+
+    try {
+        const result = await pool.query(
+            'UPDATE users SET tokens = tokens + $1 WHERE id = $2 RETURNING tokens',
+            [DEBUG_TOKEN_GRANT, req.user.userId]
+        );
+        res.json({ tokens: result.rows[0].tokens });
+    } catch (err) {
+        logger.error(`Debug token grant error: ${err.stack || err.message}`);
+        res.status(500).json({ error: 'Failed to grant tokens' });
     }
 });
 

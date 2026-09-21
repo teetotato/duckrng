@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS game_data (
 );
 
 ALTER TABLE game_data ADD COLUMN IF NOT EXISTS selected_team JSONB NOT NULL DEFAULT '[]';
+-- Hatch pity counters, synced here so they follow the account across
+-- devices instead of living only in one browser's localStorage.
+ALTER TABLE game_data ADD COLUMN IF NOT EXISTS epic_pity_count INT NOT NULL DEFAULT 0;
+ALTER TABLE game_data ADD COLUMN IF NOT EXISTS legendary_pity_count INT NOT NULL DEFAULT 0;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens INT NOT NULL DEFAULT 1000;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_streak INT NOT NULL DEFAULT 0;

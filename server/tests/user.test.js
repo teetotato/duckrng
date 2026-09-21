@@ -113,6 +113,19 @@ describe('POST /api/user/daily-reward/claim', () => {
     });
 });
 
+describe('GET /api/user/game-data', () => {
+    it('includes pity counters in an existing save', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({
+            rows: [{ user_ducks: [], current_egg_index: 0, selected_team: [], epic_pity_count: 4, legendary_pity_count: 30 }]
+        });
+        const res = await request(app).get('/api/user/game-data').set('Authorization', authHeader());
+        expect(res.status).toBe(200);
+        expect(res.body.epicPityCount).toBe(4);
+        expect(res.body.legendaryPityCount).toBe(30);
+    });
+});
+
 describe('PUT /api/user/game-data', () => {
     it('rejects a selectedTeam larger than 6 without saving', async () => {
         mockAuthOk();
@@ -131,5 +144,52 @@ describe('PUT /api/user/game-data', () => {
             .send({ userDucks: [], currentEggIndex: 2, selectedTeam: [] });
         expect(res.status).toBe(200);
         expect(res.body.saved).toBe(true);
+    });
+
+    it('persists valid pity counters', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [] });
+        await request(app).put('/api/user/game-data')
+            .set('Authorization', authHeader())
+            .send({ userDucks: [], currentEggIndex: 0, selectedTeam: [], epicPityCount: 7, legendaryPityCount: 42 });
+        expect(pool.query).toHaveBeenLastCalledWith(
+            expect.stringContaining('epic_pity_count'),
+            expect.arrayContaining([7, 42])
+        );
+    });
+
+    it('defaults missing or malformed pity counters to 0 instead of failing', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [] });
+        const res = await request(app).put('/api/user/game-data')
+            .set('Authorization', authHeader())
+            .send({ userDucks: [], currentEggIndex: 0, selectedTeam: [], epicPityCount: -3, legendaryPityCount: 'nope' });
+        expect(res.status).toBe(200);
+        expect(pool.query).toHaveBeenLastCalledWith(
+            expect.any(String),
+            expect.arrayContaining([0, 0])
+        );
+    });
+});
+
+describe('POST /api/user/debug/grant-tokens', () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    afterEach(() => { process.env.NODE_ENV = originalNodeEnv; });
+
+    it('is disabled in production', async () => {
+        process.env.NODE_ENV = 'production';
+        mockAuthOk();
+        const res = await request(app).post('/api/user/debug/grant-tokens').set('Authorization', authHeader());
+        expect(res.status).toBe(404);
+        expect(pool.query).toHaveBeenCalledTimes(1); // only the requireAuth lookup
+    });
+
+    it('grants 1000 tokens outside production', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [{ tokens: 2000 }] });
+        const res = await request(app).post('/api/user/debug/grant-tokens').set('Authorization', authHeader());
+        expect(res.status).toBe(200);
+        expect(res.body.tokens).toBe(2000);
+        expect(pool.query).toHaveBeenLastCalledWith(expect.any(String), [1000, 'user-1']);
     });
 });

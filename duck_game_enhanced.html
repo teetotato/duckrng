@@ -187,7 +187,7 @@
             position: relative;
         }
 
-        /* Farm Background */
+        /* Farm Background — canvas for whatever animation lives here next */
         .farm-background {
             position: relative;
             flex: 1;
@@ -195,36 +195,53 @@
             overflow: hidden;
         }
 
-        .duck {
+        /* Wandering background ducks — one per owned duck type, each doing an
+           independent random walk. Three nested layers so position (JS, every
+           frame), horizontal flip (JS, on direction change) and the walk-cycle
+           bounce/tilt (CSS animation) each own their own transform instead of
+           fighting over one. */
+        .wander-duck {
             position: absolute;
+            top: 0;
+            left: 0;
+            width: 64px;
+            height: 64px;
+            pointer-events: none;
+        }
+
+        .wander-duck-flip {
+            width: 100%;
+            height: 100%;
+        }
+
+        .wander-duck-flip.facing-right {
+            transform: scaleX(-1);
+        }
+
+        .wander-duck-sprite {
+            width: 100%;
+            height: 100%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 40px;
-            animation: bounce calc(2s * var(--duration-scale)) infinite;
+            font-size: 52px;
+            /* Bottom-center pivot so the rotation swings like a pendulum
+               hanging from the duck's feet, not spinning from its middle. */
+            transform-origin: 50% 100%;
         }
 
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-25px); }
+        .wander-duck-sprite.walking {
+            animation: duckWanderBounce 0.3s ease-in-out infinite;
         }
 
-        .duck.moving-left {
-            animation: moveLeft calc(10s * var(--duration-scale)) infinite, bounce calc(2s * var(--duration-scale)) infinite;
-        }
-
-        .duck.moving-right {
-            animation: moveRight calc(10s * var(--duration-scale)) infinite, bounce calc(2s * var(--duration-scale)) infinite;
-        }
-
-        @keyframes moveLeft {
-            0% { left: 100%; }
-            100% { left: -60px; }
-        }
-
-        @keyframes moveRight {
-            0% { right: 100%; }
-            100% { right: -60px; }
+        /* One hop per cycle, rotation only kicking in on the way down: rises
+           straight (no tilt) to the peak, pivots as it drops, then resets to
+           neutral exactly as it lands — instead of tilting the whole way. */
+        @keyframes duckWanderBounce {
+            0% { transform: translateY(0) rotate(0deg); }
+            45% { transform: translateY(-22px) rotate(0deg); }
+            75% { transform: translateY(-8px) rotate(16deg); }
+            100% { transform: translateY(0) rotate(0deg); }
         }
 
         /* Hatch Content */
@@ -285,6 +302,48 @@
             justify-content: center;
             gap: 30px;
             margin-bottom: 40px;
+        }
+
+        .carousel-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 28px;
+        }
+
+        .carousel-tab {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            background: var(--hover-bg);
+            color: var(--muted-color);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .carousel-tab:hover {
+            background-color: var(--hover-bg-strong);
+        }
+
+        .carousel-tab.active {
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+        }
+
+        .egg.egg-disabled {
+            background: var(--border-color);
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .egg-coming-soon-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--muted-color);
+            text-align: center;
+            padding: 0 12px;
         }
 
         .arrow-btn {
@@ -361,8 +420,14 @@
             margin-bottom: 24px;
         }
 
+        .hatch-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+        }
+
         .hatch-button {
-            padding: 14px 40px;
+            padding: 14px 32px;
             background-color: var(--accent-bg);
             color: var(--accent-text);
             border: none;
@@ -433,8 +498,10 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            gap: 24px;
             min-height: 200px;
             position: relative;
+            flex-wrap: wrap;
         }
 
         .egg-stage {
@@ -453,10 +520,21 @@
             animation: eggShake calc(0.8s * var(--duration-scale)) ease-in-out;
         }
 
-        /* Cracked egg state - add cracking visual */
+        /* Cracked egg state - add cracking visual, plus a glow in the rolled
+           duck's rarity color (set via --rarity-glow-color/-size custom
+           properties in JS, right before this stage plays; the 0px/transparent
+           fallbacks keep this invisible if they're ever unset). */
         .egg-stage.stage-cracked {
-            animation: eggCrack calc(0.4s * var(--duration-scale)) ease-in-out;
+            animation: eggCrack calc(0.4s * var(--duration-scale)) ease-in-out,
+                       rarityGlow calc(0.4s * var(--duration-scale)) ease-in-out;
             opacity: 0.95;
+        }
+
+        @keyframes rarityGlow {
+            0%, 100% { box-shadow: 0 0 0 0 transparent; }
+            50% {
+                box-shadow: 0 0 var(--rarity-glow-size, 0px) calc(var(--rarity-glow-size, 0px) / 2) var(--rarity-glow-color, transparent);
+            }
         }
 
         .egg-stage.stage-cracked::after {
@@ -1091,6 +1169,11 @@
             max-width: 400px;
             text-align: center;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            transition: max-width 0.2s;
+        }
+
+        .modal-content.batch-content {
+            max-width: 560px;
         }
 
         .modal-emoji {
@@ -1148,6 +1231,38 @@
             color: var(--text-color);
             font-weight: 600;
             margin-bottom: 24px;
+        }
+
+        .hatch-batch-results {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+
+        .hatch-result-card {
+            background: var(--hover-bg);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            width: 140px;
+        }
+
+        .hatch-result-emoji {
+            font-size: 40px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 40px;
+        }
+
+        .hatch-result-name {
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 6px;
+            font-size: 14px;
         }
 
         .modal-buttons {
@@ -1620,14 +1735,19 @@
 
         <!-- Hatch Content -->
         <div id="hatchContent" class="hatch-container">
-            <!-- This will be filled by animation when hatching -->
-            <div id="eggAnimationArea" style="display: none;">
-                <div class="egg-animation-container">
-                    <div class="egg-stage stage-closed" id="eggStage"></div>
-                </div>
+            <!-- Standard vs Limited Edition egg carousel switcher -->
+            <div class="carousel-tabs" id="carouselTabs">
+                <button class="carousel-tab active" data-carousel="standard">Standard</button>
+                <button class="carousel-tab" data-carousel="limited">Limited Edition</button>
             </div>
 
-            <!-- Default carousel view -->
+            <!-- Filled with one .egg-stage per hatch by EggOpeningAnimation
+                 (1 for a single hatch, more for "Hatch 3", all animating together) -->
+            <div id="eggAnimationArea" style="display: none;">
+                <div class="egg-animation-container" id="eggAnimationContainer"></div>
+            </div>
+
+            <!-- Standard carousel view -->
             <div id="eggCarouselArea">
                 <div class="egg-name" id="eggName"></div>
                 <div class="egg-carousel">
@@ -1639,9 +1759,32 @@
                     </div>
                     <button class="arrow-btn" id="nextBtn">→</button>
                 </div>
-                <button class="hatch-button" id="hatchBtn">Hatch Egg</button>
+                <div class="hatch-buttons">
+                    <button class="hatch-button" id="hatchBtn">Hatch Egg</button>
+                    <button class="hatch-button" id="hatch3Btn">Hatch 3 Eggs</button>
+                </div>
                 <div class="auth-error" id="hatchError" style="text-align: center;"></div>
                 <div class="hatch-odds" id="hatchOdds"></div>
+            </div>
+
+            <!-- Limited Edition carousel view — no eggs configured yet -->
+            <!-- Mirrors the standard view's structure (egg-name, hatch-button,
+                 auth-error, hatch-odds) with hidden placeholder content, so the
+                 centered .hatch-container is the same total height either way
+                 and switching tabs doesn't shift everything (including the
+                 tab bar itself) up or down. -->
+            <div id="limitedCarouselArea" class="hidden">
+                <div class="egg-name" style="visibility: hidden;">Placeholder</div>
+                <div class="egg-carousel">
+                    <div class="eggs-display">
+                        <div class="egg active egg-disabled">
+                            <span class="egg-coming-soon-label">Coming Soon</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="hatch-button" disabled>Coming Soon</button>
+                <div class="auth-error" style="text-align: center; visibility: hidden;">Placeholder</div>
+                <div class="hatch-odds" style="visibility: hidden;">Placeholder<br>Placeholder</div>
             </div>
         </div>
 
@@ -1714,14 +1857,18 @@
     </button>
 </div>
 
-<!-- Hatch Result Modal -->
+<!-- Hatch Result Modal — single-duck view and batch ("Hatch 3") view, only
+     one shown at a time (see showHatchResults) -->
 <div id="hatchModal" class="hatch-modal hidden">
-    <div class="modal-content">
+    <div class="modal-content" id="hatchModalContent">
         <button class="card-inspection-close" id="modalClose">✕</button>
-        <div class="modal-emoji" id="modalEmoji"></div>
-        <div class="modal-duck-name" id="modalDuckName"></div>
-        <div class="modal-rarity-badge" id="modalRarity"></div>
-        <div class="modal-points" id="modalPoints"></div>
+        <div id="hatchSingleResult">
+            <div class="modal-emoji" id="modalEmoji"></div>
+            <div class="modal-duck-name" id="modalDuckName"></div>
+            <div class="modal-rarity-badge" id="modalRarity"></div>
+            <div class="modal-points" id="modalPoints"></div>
+        </div>
+        <div id="hatchBatchResults" class="hatch-batch-results hidden"></div>
         <div class="modal-buttons">
             <button class="modal-button primary" id="modalConfirm">Great!</button>
         </div>
@@ -1897,41 +2044,55 @@
 
     class EggOpeningAnimation {
         constructor() {
-            this.eggStage = document.getElementById('eggStage');
+            this.container = document.getElementById('eggAnimationContainer');
             this.animationArea = document.getElementById('eggAnimationArea');
             this.carouselArea = document.getElementById('eggCarouselArea');
+            this.stages = []; // one .egg-stage element per duck in the current hatch
         }
 
         /**
-         * Start egg opening animation sequence
+         * Plays the egg-opening animation for one or more ducks at once — a
+         * single hatch passes a one-item array, "Hatch 3" passes three, and
+         * every stage's egg-stage element animates in lockstep so a batch
+         * cracks/pops together instead of one at a time.
          * @param {string} eggColor - The egg's fallback color (e.g., '#FF6B6B')
          * @param {string} eggImageUrl - URL to the egg sprite, shown through the
          *   closed and cracked stages; falls back to eggColor if empty
-         * @param {object} duckType - The rolled duck (name/emoji/imageUrl), shown
-         *   as its image sprite if imageUrl is set, otherwise its emoji
+         * @param {object[]} duckTypes - The rolled ducks (name/emoji/imageUrl/rarity),
+         *   each shown as its image sprite if imageUrl is set, otherwise its emoji
          */
-        async start(eggColor, eggImageUrl, duckType) {
+        async start(eggColor, eggImageUrl, duckTypes) {
             this.carouselArea.style.display = 'none';
             this.animationArea.style.display = 'block';
 
-            // Stage 1: Closed egg shaking
+            this.container.innerHTML = '';
+            this.stages = duckTypes.map(() => {
+                const el = document.createElement('div');
+                el.className = 'egg-stage stage-closed';
+                this.container.appendChild(el);
+                return el;
+            });
+
+            // Stage 1: Closed eggs shaking
             await this.playClosedEggStage(eggColor, eggImageUrl);
 
-            // Stage 2: Cracked egg
-            await this.playCrackedEggStage(eggColor, eggImageUrl);
+            // Stage 2: Cracked eggs, each glowing in its own duck's rarity color
+            await this.playCrackedEggStage(eggColor, eggImageUrl, duckTypes);
 
             // Stage 3: Duck pop
-            await this.playDuckPopStage(duckType);
+            await this.playDuckPopStage(duckTypes);
         }
 
         /**
-         * Stage 1: Closed egg shaking
+         * Stage 1: Closed egg(s) shaking
          * Shows the egg sprite if set, otherwise a solid colored egg
          */
         async playClosedEggStage(eggColor, eggImageUrl) {
-            this.eggStage.className = 'egg-stage stage-closed';
-            this.eggStage.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.15)';
-            applyEggSprite(this.eggStage, eggImageUrl, eggColor, 'Egg');
+            this.stages.forEach(stage => {
+                stage.className = 'egg-stage stage-closed';
+                stage.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.15)';
+                applyEggSprite(stage, eggImageUrl, eggColor, 'Egg');
+            });
 
             // Wait for shake animation to complete (0.8s, scaled by animation speed setting)
             return new Promise(resolve => {
@@ -1940,12 +2101,19 @@
         }
 
         /**
-         * Stage 2: Cracked egg
-         * Shows the same egg sprite if set, otherwise a solid colored egg
+         * Stage 2: Cracked egg(s)
+         * Shows the same egg sprite if set, otherwise a solid colored egg,
+         * plus a glow sized/colored to each egg's own rolled duck's rarity.
          */
-        async playCrackedEggStage(eggColor, eggImageUrl) {
-            this.eggStage.className = 'egg-stage stage-cracked';
-            applyEggSprite(this.eggStage, eggImageUrl, eggColor, 'Cracked Egg');
+        async playCrackedEggStage(eggColor, eggImageUrl, duckTypes) {
+            this.stages.forEach((stage, i) => {
+                stage.className = 'egg-stage stage-cracked';
+                applyEggSprite(stage, eggImageUrl, eggColor, 'Cracked Egg');
+
+                const glow = RARITY_GLOW[duckTypes[i].rarity];
+                stage.style.setProperty('--rarity-glow-color', glow ? glow.color : 'transparent');
+                stage.style.setProperty('--rarity-glow-size', glow ? glow.size : '0px');
+            });
 
             // Wait for crack animation to complete (0.4s, scaled by animation speed setting)
             return new Promise(resolve => {
@@ -1955,12 +2123,14 @@
 
         /**
          * Stage 3: Duck pop
-         * Shows the duck's image sprite if set, otherwise its emoji
+         * Shows each duck's image sprite if set, otherwise its emoji
          */
-        async playDuckPopStage(duckType) {
-            this.eggStage.className = 'egg-stage stage-open';
-            this.eggStage.style.backgroundColor = 'transparent';
-            this.eggStage.innerHTML = renderDuckDisplay(duckType, 120);
+        async playDuckPopStage(duckTypes) {
+            this.stages.forEach((stage, i) => {
+                stage.className = 'egg-stage stage-open';
+                stage.style.backgroundColor = 'transparent';
+                stage.innerHTML = renderDuckDisplay(duckTypes[i], 120);
+            });
 
             // Wait for pop animation to complete (0.5s, scaled by animation speed setting)
             return new Promise(resolve => {
@@ -1974,6 +2144,8 @@
         reset() {
             this.animationArea.style.display = 'none';
             this.carouselArea.style.display = 'block';
+            this.container.innerHTML = '';
+            this.stages = [];
         }
     }
 
@@ -2022,24 +2194,51 @@
         mythical: 0.1
     };
 
-    // Lowest to highest, for the Collection sort-by-rarity option.
+    // Glow shown around the egg during the cracked stage, escalating with
+    // rarity — colors match the existing rarity badges' own accent colors.
+    const RARITY_GLOW = {
+        common: { color: 'rgba(153, 153, 153, 0.5)', size: '18px' },
+        rare: { color: 'rgba(3, 105, 161, 0.6)', size: '26px' },
+        epic: { color: 'rgba(107, 33, 168, 0.7)', size: '34px' },
+        legendary: { color: 'rgba(180, 83, 9, 0.8)', size: '44px' },
+        mythical: { color: 'rgba(190, 18, 60, 0.9)', size: '56px' }
+    };
+
+    // Lowest to highest, for the Collection sort-by-rarity option and for
+    // comparing rarities against a pity threshold below.
     const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythical'];
+
+    // Pity: after this many hatches in a row without landing that rarity (or
+    // better), the next hatch is guaranteed to be at least that rarity —
+    // provided the currently selected egg actually has a duck of that
+    // rarity. If it doesn't (e.g. Red Egg has no epic/legendary duck today),
+    // the guarantee just carries over uncounted to the next hatch instead of
+    // firing on an egg that can't fulfill it, or resetting early.
+    const EPIC_PITY_THRESHOLD = 9;
+    const LEGENDARY_PITY_THRESHOLD = 69;
+
+    // Tracked globally across all eggs (not per-egg) and persisted to
+    // localStorage only — hatching itself has always been entirely
+    // client-side (only token spend is server-validated), so this follows
+    // the same trust model rather than adding new server sync for it.
+    let epicPityCount = 0;
+    let legendaryPityCount = 0;
 
     function getEggDuckPool(eggName) {
         return allDucks.filter(d => d.egg === eggName);
     }
 
-    // Two-step weighted pick: roll a rarity (weights renormalized over only
-    // the rarities actually present in this egg), then pick uniformly among
-    // that egg's ducks of the chosen rarity.
-    function pickDuckFromEgg(eggName) {
-        const pool = getEggDuckPool(eggName);
-        if (pool.length === 0) {
-            console.error(`Egg "${eggName}" has no ducks assigned to it.`);
-            return null;
+    // Picks the rarity for this hatch: a pity guarantee if one is due and the
+    // egg can fulfill it, otherwise the normal weighted roll (renormalized
+    // over only the rarities actually present in this egg).
+    function pickRarityForEgg(availableRarities) {
+        if (legendaryPityCount >= LEGENDARY_PITY_THRESHOLD && availableRarities.includes('legendary')) {
+            return 'legendary';
+        }
+        if (epicPityCount >= EPIC_PITY_THRESHOLD && availableRarities.includes('epic')) {
+            return 'epic';
         }
 
-        const availableRarities = [...new Set(pool.map(d => d.rarity))];
         const weighted = availableRarities.map(r => ({ rarity: r, weight: RARITY_WEIGHTS[r] || 0 }));
         const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
 
@@ -2052,6 +2251,31 @@
             }
             roll -= w.weight;
         }
+        return chosenRarity;
+    }
+
+    // A rarity at or above the pity target resets that counter (getting a
+    // legendary satisfies the epic pity too, since epic is the lower bar);
+    // anything below it keeps building toward the guarantee.
+    function updatePityCounters(rarity) {
+        const rank = RARITY_ORDER.indexOf(rarity);
+        epicPityCount = rank >= RARITY_ORDER.indexOf('epic') ? 0 : epicPityCount + 1;
+        legendaryPityCount = rank >= RARITY_ORDER.indexOf('legendary') ? 0 : legendaryPityCount + 1;
+        savePityCounters();
+    }
+
+    // Two-step pick: choose a rarity (pity-aware), then pick uniformly among
+    // that egg's ducks of the chosen rarity.
+    function pickDuckFromEgg(eggName) {
+        const pool = getEggDuckPool(eggName);
+        if (pool.length === 0) {
+            console.error(`Egg "${eggName}" has no ducks assigned to it.`);
+            return null;
+        }
+
+        const availableRarities = [...new Set(pool.map(d => d.rarity))];
+        const chosenRarity = pickRarityForEgg(availableRarities);
+        updatePityCounters(chosenRarity);
 
         const candidates = pool.filter(d => d.rarity === chosenRarity);
         return candidates[Math.floor(Math.random() * candidates.length)];
@@ -2139,28 +2363,42 @@
         document.getElementById('hatchOdds').innerHTML = `Possible ducks:<br>${duckNames}`;
     }
 
+    // Standard vs Limited Edition egg carousel switcher. Limited Edition has
+    // no eggs configured yet, so it's just a greyed-out "Coming Soon" stand-in.
+    function switchCarouselTab(mode) {
+        document.querySelectorAll('.carousel-tab').forEach(tab => {
+            tab.classList.toggle('active', tab.dataset.carousel === mode);
+        });
+        document.getElementById('eggCarouselArea').classList.toggle('hidden', mode !== 'standard');
+        document.getElementById('limitedCarouselArea').classList.toggle('hidden', mode !== 'limited');
+    }
+
     const HATCH_COST = 50;
     const MAX_TEAM_SIZE = 6;
 
     // Plays the egg-opening animation, shows the result modal, and adds the
-    // duck to the collection.
+    // duck(s) to the collection. duckTypes is one-or-more ducks that all
+    // hatch together — a single hatch passes one, "Hatch 3" passes three.
     let hatchResetTimeoutId = null;
 
-    function grantDuck(duckType, eggLabel, eggColor, eggImageUrl) {
-        return eggAnimation.start(eggColor, eggImageUrl, duckType).then(() => {
-            showHatchAnimation(duckType);
+    function grantDucks(duckTypes, eggLabel, eggColor, eggImageUrl) {
+        return eggAnimation.start(eggColor, eggImageUrl, duckTypes).then(() => {
+            showHatchResults(duckTypes);
 
-            const existing = userDucks.find(d => d.type.name === duckType.name);
-            if (existing) {
-                existing.count++;
-            } else {
-                userDucks.push({
-                    type: duckType,
-                    count: 1,
-                    egg: eggLabel,
-                    obtained: new Date().toISOString().split('T')[0]
-                });
-            }
+            duckTypes.forEach(duckType => {
+                const existing = userDucks.find(d => d.type.name === duckType.name);
+                if (existing) {
+                    existing.count++;
+                } else {
+                    userDucks.push({
+                        type: duckType,
+                        count: 1,
+                        egg: eggLabel,
+                        obtained: new Date().toISOString().split('T')[0]
+                    });
+                    syncWanderingDucks();
+                }
+            });
 
             saveGame();
 
@@ -2172,60 +2410,239 @@
         });
     }
 
-    async function createDuck() {
+    async function createDuck(count = 1) {
         const hatchErrorEl = document.getElementById('hatchError');
         hatchErrorEl.textContent = '';
 
         const selectedEgg = eggs[currentEggIndex];
-        const duckType = pickDuckFromEgg(selectedEgg.name);
-        if (!duckType) {
+        if (getEggDuckPool(selectedEgg.name).length === 0) {
             hatchErrorEl.textContent = 'This egg has no ducks configured yet.';
             return;
         }
 
+        const totalCost = HATCH_COST * count;
+
         if (authToken) {
             try {
-                await spendTokens(HATCH_COST);
+                await spendTokens(totalCost);
             } catch (e) {
-                hatchErrorEl.textContent = `Not enough tokens (need ${HATCH_COST}, have ${currentUser.tokens})`;
+                hatchErrorEl.textContent = `Not enough tokens (need ${totalCost}, have ${currentUser.tokens})`;
                 return;
             }
         } else {
-            if (anonTokens < HATCH_COST) {
-                hatchErrorEl.textContent = `Not enough tokens (need ${HATCH_COST}, have ${anonTokens}). Create an account for +1000 tokens!`;
+            if (anonTokens < totalCost) {
+                hatchErrorEl.textContent = `Not enough tokens (need ${totalCost}, have ${anonTokens}). Create an account for +1000 tokens!`;
                 return;
             }
-            anonTokens -= HATCH_COST;
+            anonTokens -= totalCost;
             saveAnonTokens();
             renderAuthArea();
         }
 
-        grantDuck(duckType, selectedEgg.name, selectedEgg.color, selectedEgg.imageUrl);
+        // Only rolled once tokens are actually committed — pickDuckFromEgg
+        // advances the pity counters, so rolling it before a failed token
+        // check would burn pity progress on a hatch that never happened.
+        // Rolled in sequence (not in parallel) so pity still progresses
+        // correctly hatch-by-hatch within the batch.
+        const duckTypes = [];
+        for (let i = 0; i < count; i++) {
+            duckTypes.push(pickDuckFromEgg(selectedEgg.name));
+        }
+        grantDucks(duckTypes, selectedEgg.name, selectedEgg.color, selectedEgg.imageUrl);
     }
 
-    function showHatchAnimation(duckType) {
-        document.getElementById('modalEmoji').innerHTML = renderDuckDisplay(duckType, 100);
-        document.getElementById('modalDuckName').textContent = duckType.name;
-        const rarity = document.getElementById('modalRarity');
-        rarity.textContent = duckType.rarity.toUpperCase();
-        rarity.className = `modal-rarity-badge rarity-${duckType.rarity}`;
-        document.getElementById('modalPoints').textContent = `+${duckType.points} points`;
+    // Small result card used only inside the batch-hatch results view
+    // (reuses the same .card-rarity/.card-points styling as Collection).
+    function buildHatchResultCardHtml(duckType) {
+        return `
+            <div class="hatch-result-card">
+                <div class="hatch-result-emoji">${renderDuckDisplay(duckType, 50)}</div>
+                <div class="hatch-result-name">${duckType.name}</div>
+                <div class="card-rarity rarity-${duckType.rarity}">${duckType.rarity.toUpperCase()}</div>
+                <div class="card-points">+${duckType.points} points</div>
+            </div>
+        `;
+    }
+
+    // Single-hatch layout for one duck, or a row of mini result cards for a
+    // batch ("Hatch 3") — same modal either way, just different content.
+    function showHatchResults(duckTypes) {
+        const modalContent = document.getElementById('hatchModalContent');
+        const singleView = document.getElementById('hatchSingleResult');
+        const batchView = document.getElementById('hatchBatchResults');
+
+        if (duckTypes.length === 1) {
+            const duckType = duckTypes[0];
+            document.getElementById('modalEmoji').innerHTML = renderDuckDisplay(duckType, 100);
+            document.getElementById('modalDuckName').textContent = duckType.name;
+            const rarity = document.getElementById('modalRarity');
+            rarity.textContent = duckType.rarity.toUpperCase();
+            rarity.className = `modal-rarity-badge rarity-${duckType.rarity}`;
+            document.getElementById('modalPoints').textContent = `+${duckType.points} points`;
+
+            singleView.classList.remove('hidden');
+            batchView.classList.add('hidden');
+            modalContent.classList.remove('batch-content');
+        } else {
+            batchView.innerHTML = duckTypes.map(buildHatchResultCardHtml).join('');
+            singleView.classList.add('hidden');
+            batchView.classList.remove('hidden');
+            modalContent.classList.add('batch-content');
+        }
+
         openModal('hatchModal');
     }
 
-    function spawnDuck() {
-        if (userDucks.length === 0) return;
-        const farm = document.getElementById('farmBackground');
-        const randomDuck = userDucks[Math.floor(Math.random() * userDucks.length)];
-        const duck = document.createElement('div');
+    /* ============================================
+       WANDERING BACKGROUND DUCKS
+       ============================================
+       One duck per owned type roams the farm background: picks a random
+       direction and speed, walks for a random duration, pauses briefly, then
+       picks a new direction — bouncing back inward whenever it reaches the
+       farm background's edge. Position is driven every frame from JS
+       (requestAnimationFrame); the walk-cycle hop/tilt is a looping CSS
+       animation toggled on and off between the walking and idle states. */
 
-        duck.className = Math.random() > 0.5 ? 'duck moving-left' : 'duck moving-right';
-        duck.style.top = Math.random() * 70 + '%';
-        duck.style.animationDelay = Math.random() * 2 + 's';
-        duck.innerHTML = renderDuckDisplay(randomDuck.type, 40);
+    const WANDER_DUCK_SIZE = 64;
+    const WANDER_SPEED_MIN = 150; // px/sec
+    const WANDER_SPEED_MAX = 200; // px/sec
+    const WANDER_WALK_MS_MIN = 2000;
+    const WANDER_WALK_MS_MAX = 10000;
+    const WANDER_IDLE_MS_MIN = 300;
+    const WANDER_IDLE_MS_MAX = 900;
 
-        farm.appendChild(duck);
-        setTimeout(() => duck.remove(), 10000);
+    const wanderingDucks = new Map(); // duck type name -> wander duck state
+
+    function randomRange(min, max) {
+        return min + Math.random() * (max - min);
+    }
+
+    function createWanderingDuck(container, duckType) {
+        const el = document.createElement('div');
+        el.className = 'wander-duck';
+
+        const flipEl = document.createElement('div');
+        flipEl.className = 'wander-duck-flip';
+
+        const spriteEl = document.createElement('div');
+        spriteEl.className = 'wander-duck-sprite';
+        spriteEl.innerHTML = renderDuckDisplay(duckType, WANDER_DUCK_SIZE);
+
+        flipEl.appendChild(spriteEl);
+        el.appendChild(flipEl);
+        container.appendChild(el);
+
+        const maxX = Math.max(0, container.clientWidth - WANDER_DUCK_SIZE);
+        const maxY = Math.max(0, container.clientHeight - WANDER_DUCK_SIZE);
+
+        const duck = {
+            el, flipEl, spriteEl,
+            x: randomRange(0, maxX),
+            y: randomRange(0, maxY),
+            vx: 0,
+            vy: 0,
+            facingRight: false, // unflipped = facing left, per the default sprite orientation
+            state: 'idle',
+            // Staggered so newly-added ducks don't all start walking in unison.
+            stateEndsAt: performance.now() + randomRange(0, WANDER_IDLE_MS_MAX)
+        };
+
+        el.style.transform = `translate(${duck.x}px, ${duck.y}px)`;
+        return duck;
+    }
+
+    function setDuckFacing(duck, facingRight) {
+        if (duck.facingRight === facingRight) return;
+        duck.facingRight = facingRight;
+        duck.flipEl.classList.toggle('facing-right', facingRight);
+    }
+
+    function startWandering(duck) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = randomRange(WANDER_SPEED_MIN, WANDER_SPEED_MAX);
+        duck.vx = Math.cos(angle) * speed;
+        duck.vy = Math.sin(angle) * speed;
+        duck.state = 'walking';
+        duck.stateEndsAt = performance.now() + randomRange(WANDER_WALK_MS_MIN, WANDER_WALK_MS_MAX);
+        setDuckFacing(duck, duck.vx > 0);
+        duck.spriteEl.classList.add('walking');
+    }
+
+    function stopWandering(duck) {
+        duck.vx = 0;
+        duck.vy = 0;
+        duck.state = 'idle';
+        duck.stateEndsAt = performance.now() + randomRange(WANDER_IDLE_MS_MIN, WANDER_IDLE_MS_MAX);
+        duck.spriteEl.classList.remove('walking');
+    }
+
+    function stepWanderingDucks(now, dtSeconds) {
+        if (wanderingDucks.size === 0) return;
+
+        const container = document.getElementById('farmBackground');
+        const maxX = Math.max(0, container.clientWidth - WANDER_DUCK_SIZE);
+        const maxY = Math.max(0, container.clientHeight - WANDER_DUCK_SIZE);
+
+        wanderingDucks.forEach(duck => {
+            if (duck.state === 'walking') {
+                duck.x += duck.vx * dtSeconds;
+                duck.y += duck.vy * dtSeconds;
+
+                if (duck.x <= 0) {
+                    duck.x = 0;
+                    duck.vx = Math.abs(duck.vx);
+                    setDuckFacing(duck, true);
+                } else if (duck.x >= maxX) {
+                    duck.x = maxX;
+                    duck.vx = -Math.abs(duck.vx);
+                    setDuckFacing(duck, false);
+                }
+
+                if (duck.y <= 0) {
+                    duck.y = 0;
+                    duck.vy = Math.abs(duck.vy);
+                } else if (duck.y >= maxY) {
+                    duck.y = maxY;
+                    duck.vy = -Math.abs(duck.vy);
+                }
+
+                duck.el.style.transform = `translate(${duck.x}px, ${duck.y}px)`;
+
+                if (now >= duck.stateEndsAt) stopWandering(duck);
+            } else if (now >= duck.stateEndsAt) {
+                startWandering(duck);
+            }
+        });
+    }
+
+    let wanderLastFrameTime = null;
+    function wanderAnimationLoop(now) {
+        if (wanderLastFrameTime !== null) {
+            stepWanderingDucks(now, (now - wanderLastFrameTime) / 1000);
+        }
+        wanderLastFrameTime = now;
+        requestAnimationFrame(wanderAnimationLoop);
+    }
+
+    // Adds a wandering duck for each newly-owned type and removes any whose
+    // type is no longer owned (e.g. the collection reset on logout) — called
+    // whenever userDucks changes rather than every frame.
+    function syncWanderingDucks() {
+        const container = document.getElementById('farmBackground');
+        const ownedNames = new Set(userDucks.map(d => d.type.name));
+
+        wanderingDucks.forEach((duck, name) => {
+            if (!ownedNames.has(name)) {
+                duck.el.remove();
+                wanderingDucks.delete(name);
+            }
+        });
+
+        userDucks.forEach(duck => {
+            if (!wanderingDucks.has(duck.type.name)) {
+                wanderingDucks.set(duck.type.name, createWanderingDuck(container, duck.type));
+            }
+        });
     }
 
     let selectedCardIndex = null; // which grid card currently has its action bar open
@@ -2634,7 +3051,29 @@
     const STORAGE_KEY_SETTINGS = 'duck_rng_settings';
     const STORAGE_KEY_TEAM = 'duck_rng_team';
     const STORAGE_KEY_ANON_TOKENS = 'duck_rng_anon_tokens';
+    const STORAGE_KEY_PITY = 'duck_rng_pity';
     const ANON_STARTING_TOKENS = 1000;
+
+    function loadPityCounters() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_PITY);
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (Number.isFinite(parsed.epic)) epicPityCount = parsed.epic;
+                if (Number.isFinite(parsed.legendary)) legendaryPityCount = parsed.legendary;
+            }
+        } catch (e) {
+            console.warn('Failed to load pity counters:', e);
+        }
+    }
+
+    function savePityCounters() {
+        try {
+            localStorage.setItem(STORAGE_KEY_PITY, JSON.stringify({ epic: epicPityCount, legendary: legendaryPityCount }));
+        } catch (e) {
+            console.warn('Failed to save pity counters:', e);
+        }
+    }
 
     // Anonymous play gets its own local-only token balance, separate from an
     // account's server-tracked tokens — it's never uploaded when signing up,
@@ -2829,15 +3268,19 @@
         }
         renderAuthArea();
 
-        // Reset to a fresh anonymous state so this account's collection/team can't
-        // leak into whatever account logs in next on this browser.
+        // Reset to a fresh anonymous state so this account's collection/team/pity
+        // can't leak into whatever account logs in next on this browser.
         initializeUserDucks();
         currentEggIndex = 0;
         selectedTeam = [];
+        epicPityCount = 0;
+        legendaryPityCount = 0;
+        syncWanderingDucks();
         try {
             localStorage.setItem(STORAGE_KEY_DUCKS, JSON.stringify(serializeUserDucks()));
             localStorage.setItem(STORAGE_KEY_EGG_INDEX, String(currentEggIndex));
             localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(selectedTeam));
+            savePityCounters();
         } catch (e) {
             console.warn('Failed to reset local game state:', e);
         }
@@ -3117,7 +3560,7 @@
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${authToken}`
             },
-            body: JSON.stringify({ userDucks: serializeUserDucks(), currentEggIndex, selectedTeam })
+            body: JSON.stringify({ userDucks: serializeUserDucks(), currentEggIndex, selectedTeam, epicPityCount, legendaryPityCount })
         });
         if (!res.ok) throw new Error('Failed to save game data');
         return res.json();
@@ -3135,6 +3578,9 @@
                 }
                 selectedTeam = Array.isArray(data.selectedTeam) ? data.selectedTeam : [];
                 pruneSelectedTeam();
+                epicPityCount = Number.isInteger(data.epicPityCount) && data.epicPityCount >= 0 ? data.epicPityCount : 0;
+                legendaryPityCount = Number.isInteger(data.legendaryPityCount) && data.legendaryPityCount >= 0 ? data.legendaryPityCount : 0;
+                savePityCounters();
             } else {
                 // First time this account has synced — upload whatever was played locally/anonymously.
                 await pushGameData();
@@ -3143,6 +3589,7 @@
             localStorage.setItem(STORAGE_KEY_DUCKS, JSON.stringify(serializeUserDucks()));
             localStorage.setItem(STORAGE_KEY_EGG_INDEX, String(currentEggIndex));
             localStorage.setItem(STORAGE_KEY_TEAM, JSON.stringify(selectedTeam));
+            syncWanderingDucks();
             renderHatchEggs();
             if (currentTab === 'collection') renderCollection();
             if (currentTab === 'shop') renderShop();
@@ -3312,6 +3759,10 @@
         tab.addEventListener('click', (e) => switchTab(e.currentTarget.dataset.tab));
     });
 
+    document.querySelectorAll('.carousel-tab').forEach(tab => {
+        tab.addEventListener('click', (e) => switchCarouselTab(e.currentTarget.dataset.carousel));
+    });
+
     // ESC closes whatever's on top (a modal, or the card action bar) before
     // falling back to returning to the main menu.
     document.addEventListener('keydown', (e) => {
@@ -3328,6 +3779,40 @@
         switchTab('hatch');
     });
 
+    // Secret dev shortcut: typing "duckrng1423" anywhere on the page grants
+    // 1000 tokens, for quickly testing the shop/hatching locally without a
+    // real Stripe purchase each time. The server route behind this 404s in
+    // production (see server/routes/user.js), so finding this string in the
+    // shipped source — nothing in a single-file frontend is truly hidden —
+    // can't be used to mint real value once the shop is live.
+    const CHEAT_CODE = 'duckrng1423';
+    let cheatCodeBuffer = '';
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key.length !== 1) return; // ignore Shift, Enter, arrows, etc.
+        cheatCodeBuffer = (cheatCodeBuffer + e.key.toLowerCase()).slice(-CHEAT_CODE.length);
+        if (cheatCodeBuffer !== CHEAT_CODE) return;
+
+        cheatCodeBuffer = '';
+        if (authToken) {
+            fetch(`${API_BASE}/user/debug/grant-tokens`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${authToken}` }
+            }).then(async (res) => {
+                if (!res.ok) return; // silently no-op, e.g. disabled in production
+                const data = await res.json();
+                currentUser.tokens = data.tokens;
+                renderAuthArea();
+                console.log('🦆 Cheat activated: +1000 tokens');
+            }).catch(e => console.warn('Cheat code request failed:', e));
+        } else {
+            anonTokens += 1000;
+            saveAnonTokens();
+            renderAuthArea();
+            console.log('🦆 Cheat activated: +1000 tokens');
+        }
+    });
+
     document.getElementById('prevBtn').addEventListener('click', () => {
         currentEggIndex = (currentEggIndex - 1 + eggs.length) % eggs.length;
         renderHatchEggs();
@@ -3340,7 +3825,10 @@
         saveGame();
     });
 
-    document.getElementById('hatchBtn').addEventListener('click', createDuck);
+    // Called via arrow functions, not passed directly as the handler — a
+    // DOM click event would otherwise land in createDuck's count parameter.
+    document.getElementById('hatchBtn').addEventListener('click', () => createDuck(1));
+    document.getElementById('hatch3Btn').addEventListener('click', () => createDuck(3));
 
     document.getElementById('collectionClose').addEventListener('click', () => switchTab('hatch'));
     document.getElementById('leaderboardClose').addEventListener('click', () => switchTab('hatch'));
@@ -3397,16 +3885,19 @@
         loadSettings();
         loadGame();
         loadAnonTokens();
+        loadPityCounters();
         document.getElementById('hatchBtn').textContent = `Hatch Egg — ${HATCH_COST} 🪙`;
+        document.getElementById('hatch3Btn').textContent = `Hatch 3 Eggs — ${HATCH_COST * 3} 🪙`;
         renderHatchEggs();
         renderAuthArea();
         initCollectionInteractions();
+        syncWanderingDucks();
+        requestAnimationFrame(wanderAnimationLoop);
         // Awaited so currentUser is settled before checkForPurchaseRedirect()
         // (which may switch to the Shop tab and render off of it) runs.
         await loadAuth();
         checkForPasswordResetLink();
         checkForPurchaseRedirect();
-        setInterval(spawnDuck, 3000);
     }
 
     initializeApp();
