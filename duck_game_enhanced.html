@@ -445,6 +445,7 @@
             align-items: center;
             justify-content: center;
             position: relative;
+            font-size: 72px;
         }
 
         /* Closed egg state */
@@ -1594,7 +1595,7 @@
             <div class="team-section">
                 <div class="team-section-header">
                     <div class="team-section-title">Your Team</div>
-                    <div class="team-count" id="teamCount">0/5</div>
+                    <div class="team-count" id="teamCount">0/6</div>
                 </div>
                 <div class="team-slots" id="teamSlots"></div>
             </div>
@@ -1847,9 +1848,10 @@
          * @param {string} eggColor - The egg's fallback color (e.g., '#FF6B6B')
          * @param {string} eggImageUrl - URL to the egg sprite, shown through the
          *   closed and cracked stages; falls back to eggColor if empty
-         * @param {string} duckImageUrl - URL to the duck sprite (e.g., 'duck.png')
+         * @param {object} duckType - The rolled duck (name/emoji/imageUrl), shown
+         *   as its image sprite if imageUrl is set, otherwise its emoji
          */
-        async start(eggColor, eggImageUrl, duckImageUrl) {
+        async start(eggColor, eggImageUrl, duckType) {
             this.carouselArea.style.display = 'none';
             this.animationArea.style.display = 'block';
 
@@ -1860,7 +1862,7 @@
             await this.playCrackedEggStage(eggColor, eggImageUrl);
 
             // Stage 3: Duck pop
-            await this.playDuckPopStage(duckImageUrl);
+            await this.playDuckPopStage(duckType);
         }
 
         /**
@@ -1870,14 +1872,7 @@
         async playClosedEggStage(eggColor, eggImageUrl) {
             this.eggStage.className = 'egg-stage stage-closed';
             this.eggStage.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.15)';
-
-            if (eggImageUrl) {
-                this.eggStage.style.backgroundColor = 'transparent';
-                this.eggStage.innerHTML = `<img src="${eggImageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="Egg">`;
-            } else {
-                this.eggStage.style.backgroundColor = eggColor;
-                this.eggStage.innerHTML = '';
-            }
+            applyEggSprite(this.eggStage, eggImageUrl, eggColor, 'Egg');
 
             // Wait for shake animation to complete (0.8s, scaled by animation speed setting)
             return new Promise(resolve => {
@@ -1891,13 +1886,7 @@
          */
         async playCrackedEggStage(eggColor, eggImageUrl) {
             this.eggStage.className = 'egg-stage stage-cracked';
-
-            if (eggImageUrl) {
-                this.eggStage.innerHTML = `<img src="${eggImageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="Cracked Egg">`;
-            } else {
-                this.eggStage.style.backgroundColor = eggColor;
-                this.eggStage.innerHTML = '';
-            }
+            applyEggSprite(this.eggStage, eggImageUrl, eggColor, 'Cracked Egg');
 
             // Wait for crack animation to complete (0.4s, scaled by animation speed setting)
             return new Promise(resolve => {
@@ -1907,12 +1896,12 @@
 
         /**
          * Stage 3: Duck pop
-         * Shows duck sprite with pop animation
+         * Shows the duck's image sprite if set, otherwise its emoji
          */
-        async playDuckPopStage(duckImageUrl) {
+        async playDuckPopStage(duckType) {
             this.eggStage.className = 'egg-stage stage-open';
             this.eggStage.style.backgroundColor = 'transparent';
-            this.eggStage.innerHTML = `<img src="${duckImageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="Duck">`;
+            this.eggStage.innerHTML = renderDuckDisplay(duckType, 120);
 
             // Wait for pop animation to complete (0.5s, scaled by animation speed setting)
             return new Promise(resolve => {
@@ -2012,7 +2001,7 @@
     let userDucks = [];
     let currentEggIndex = 0;
     let currentTab = 'hatch';
-    let selectedTeam = []; // array of duck type names, max 5
+    let selectedTeam = []; // array of duck type names, max MAX_TEAM_SIZE
 
     // Tracks which modals are currently open, most-recent last, so ESC
     // can close just the top one instead of always jumping to the main menu.
@@ -2059,19 +2048,23 @@
         userDucks = [];
     }
 
-    // Shows egg.imageUrl if set, otherwise falls back to the plain colored
-    // egg shape — same imageUrl-or-color pattern used for ducks.
-    function renderEggVisual(elementId, egg) {
-        const el = document.getElementById(elementId);
-        if (egg.imageUrl) {
+    // Sets an element to show a full-bleed image sprite if imageUrl is set,
+    // otherwise falls back to a plain colored egg shape. Shared by the egg
+    // carousel and both egg animation stages (closed/cracked).
+    function applyEggSprite(el, imageUrl, color, altText) {
+        if (imageUrl) {
             el.style.backgroundColor = 'transparent';
             el.classList.add('has-image');
-            el.innerHTML = `<img src="${egg.imageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="${egg.name}">`;
+            el.innerHTML = `<img src="${imageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="${altText}">`;
         } else {
-            el.style.backgroundColor = egg.color;
+            el.style.backgroundColor = color;
             el.classList.remove('has-image');
             el.innerHTML = '';
         }
+    }
+
+    function renderEggVisual(elementId, egg) {
+        applyEggSprite(document.getElementById(elementId), egg.imageUrl, egg.color, egg.name);
     }
 
     function renderHatchEggs() {
@@ -2095,11 +2088,7 @@
     let hatchResetTimeoutId = null;
 
     function grantDuck(duckType, eggLabel, eggColor, eggImageUrl) {
-        return eggAnimation.start(
-            eggColor,
-            eggImageUrl,
-            duckType.imageUrl || duckType.emoji
-        ).then(() => {
+        return eggAnimation.start(eggColor, eggImageUrl, duckType).then(() => {
             showHatchAnimation(duckType);
 
             const existing = userDucks.find(d => d.type.name === duckType.name);
@@ -2156,14 +2145,7 @@
     }
 
     function showHatchAnimation(duckType) {
-        const emojiEl = document.getElementById('modalEmoji');
-
-        if (duckType.imageUrl) {
-            emojiEl.innerHTML = `<img src="${duckType.imageUrl}" style="width: 100px; height: 100px; image-rendering: pixelated;" alt="${duckType.name}">`;
-        } else {
-            emojiEl.textContent = duckType.emoji;
-        }
-
+        document.getElementById('modalEmoji').innerHTML = renderDuckDisplay(duckType, 100);
         document.getElementById('modalDuckName').textContent = duckType.name;
         const rarity = document.getElementById('modalRarity');
         rarity.textContent = duckType.rarity.toUpperCase();
@@ -2181,12 +2163,7 @@
         duck.className = Math.random() > 0.5 ? 'duck moving-left' : 'duck moving-right';
         duck.style.top = Math.random() * 70 + '%';
         duck.style.animationDelay = Math.random() * 2 + 's';
-
-        if (randomDuck.type.imageUrl) {
-            duck.innerHTML = `<img src="${randomDuck.type.imageUrl}" style="width: 40px; height: 40px; image-rendering: pixelated;" alt="${randomDuck.type.name}">`;
-        } else {
-            duck.textContent = randomDuck.type.emoji;
-        }
+        duck.innerHTML = renderDuckDisplay(randomDuck.type, 40);
 
         farm.appendChild(duck);
         setTimeout(() => duck.remove(), 10000);
@@ -2247,7 +2224,7 @@
     function buildCardBodyHtml(type, count) {
         return `
             <div class="card-emoji">
-                ${type.imageUrl ? `<img src="${type.imageUrl}" style="width: 50px; height: 50px; image-rendering: pixelated;" alt="${type.name}">` : type.emoji}
+                ${renderDuckDisplay(type, 50)}
             </div>
             <div class="card-name">${type.name}</div>
             <div class="card-rarity rarity-${type.rarity}">${type.rarity.toUpperCase()}</div>
@@ -2432,7 +2409,7 @@
 
         display.innerHTML = `
             <div class="card-large-emoji">
-                ${duck.type.imageUrl ? `<img src="${duck.type.imageUrl}" style="width: 80px; height: 80px; image-rendering: pixelated;" alt="${duck.type.name}">` : duck.type.emoji}
+                ${renderDuckDisplay(duck.type, 80)}
             </div>
             <div class="card-large-name">${duck.type.name}</div>
             <div class="card-large-rarity rarity-${duck.type.rarity}">${duck.type.rarity.toUpperCase()}</div>
@@ -2479,11 +2456,16 @@
         openModal('cardInspectionModal');
     }
 
-    function renderDuckDisplay(duck) {
-        if (duck.imageUrl) {
-            return `<img src="${duck.imageUrl}" style="width: 48px; height: 48px; image-rendering: pixelated;" alt="${duck.name}">`;
+    // Returns an <img> sprite sized to sizePx if duckType.imageUrl is set,
+    // otherwise the duck's emoji as plain text. Shared by every place a duck
+    // shows its image-or-emoji appearance: the hatch-result modal, the farm's
+    // wandering ducks, collection/team cards, the card inspection modal, and
+    // the egg-opening animation's duck-pop stage.
+    function renderDuckDisplay(duckType, sizePx = 48) {
+        if (duckType.imageUrl) {
+            return `<img src="${duckType.imageUrl}" style="width: ${sizePx}px; height: ${sizePx}px; image-rendering: pixelated;" alt="${duckType.name}">`;
         }
-        return duck.emoji;
+        return duckType.emoji;
     }
 
     function resolveLeaderboardEntry(raw) {
@@ -2876,6 +2858,9 @@
         return data.tokens;
     }
 
+    // Display-only copy of the payout schedule — the server (server/routes/user.js,
+    // same constant name) is the source of truth and actually grants the tokens.
+    // Keep these two in sync manually; there's no shared module between them.
     const DAILY_REWARD_TIERS = [50, 50, 100, 100, 150, 150, 500];
 
     function openDailyRewardModal() {

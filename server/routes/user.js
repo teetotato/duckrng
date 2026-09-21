@@ -5,6 +5,11 @@ const logger = require('../utils/logger');
 
 const router = express.Router();
 
+const MAX_TEAM_SIZE = 6;
+
+// Source of truth for the payout schedule — duck_game_enhanced.html has a
+// display-only copy under the same constant name. Keep both in sync manually;
+// there's no shared module between the frontend and backend.
 const DAILY_REWARD_TIERS = [50, 50, 100, 100, 150, 150, 500];
 
 function getRewardForStreakDay(day) {
@@ -143,8 +148,8 @@ router.put('/game-data', requireAuth, async (req, res) => {
             error: 'userDucks (array), currentEggIndex (number), and selectedTeam (array) are required'
         });
     }
-    if (selectedTeam.length > 6) {
-        return res.status(400).json({ error: 'selectedTeam cannot have more than 6 members' });
+    if (selectedTeam.length > MAX_TEAM_SIZE) {
+        return res.status(400).json({ error: `selectedTeam cannot have more than ${MAX_TEAM_SIZE} members` });
     }
 
     try {
