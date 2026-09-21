@@ -49,6 +49,13 @@ router.post('/checkout', requireAuth, async (req, res) => {
                 packageId,
                 tokens: String(pkg.tokens)
             },
+            // Adds a required "I agree to the Terms" tick-box to Stripe's page and
+            // records the acceptance on the session (read back in the webhook).
+            // Stripe rejects this until a Terms of Service URL is set in the
+            // Dashboard (Settings > Public details), so it's opt-in via env.
+            ...(process.env.STRIPE_COLLECT_TERMS_CONSENT === 'true'
+                ? { consent_collection: { terms_of_service: 'required' } }
+                : {}),
             success_url: `${FRONTEND_URL}?purchase=success`,
             cancel_url: `${FRONTEND_URL}?purchase=cancelled`
         });
@@ -98,11 +105,14 @@ async function handleWebhook(req, res) {
         // stripe_session_id makes a duplicate delivery a no-op instead of
         // double-crediting tokens.
         const insertResult = await client.query(
-            `INSERT INTO stripe_purchases (stripe_session_id, user_id, tokens_granted, amount_cents, currency)
-             VALUES ($1, $2, $3, $4, $5)
+            `INSERT INTO stripe_purchases (stripe_session_id, user_id, tokens_granted, amount_cents, currency, terms_accepted)
+             VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (stripe_session_id) DO NOTHING
              RETURNING id`,
-            [session.id, userId, tokens, session.amount_total, session.currency]
+            [
+                session.id, userId, tokens, session.amount_total, session.currency,
+                Boolean(session.consent && session.consent.terms_of_service === 'accepted')
+            ]
         );
 
         if (insertResult.rows.length > 0) {

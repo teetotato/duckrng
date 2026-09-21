@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('../config/database');
 const logger = require('../utils/logger');
+const { TERMS_VERSION } = require('../config/legal');
 const { sendPasswordResetEmail } = require('../utils/mailer');
 const { authLimiter, passwordResetLimiter } = require('../middleware/rateLimit');
 
@@ -44,8 +45,11 @@ function toPublicUser(row, dailyRewardAvailable) {
 }
 
 router.post('/register', authLimiter, async (req, res) => {
-    const { email, username, password, confirmPassword } = req.body || {};
+    const { email, username, password, confirmPassword, termsVersion } = req.body || {};
 
+    if (termsVersion !== TERMS_VERSION) {
+        return res.status(400).json({ error: 'You must accept the Terms & Conditions and Privacy Policy' });
+    }
     if (!email || !EMAIL_RE.test(email)) {
         return res.status(400).json({ error: 'Valid email is required' });
     }
@@ -78,10 +82,10 @@ router.post('/register', authLimiter, async (req, res) => {
 
         const passwordHash = await bcrypt.hash(password, 10);
         const result = await pool.query(
-            `INSERT INTO users (email, username, password_hash)
-             VALUES ($1, $2, $3)
+            `INSERT INTO users (email, username, password_hash, terms_version, terms_accepted_at)
+             VALUES ($1, $2, $3, $4, NOW())
              RETURNING id, email, username, created_at, tokens, daily_streak, token_version`,
-            [normalizedEmail, username, passwordHash]
+            [normalizedEmail, username, passwordHash, TERMS_VERSION]
         );
 
         const user = result.rows[0];

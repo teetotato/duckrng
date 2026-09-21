@@ -59,3 +59,13 @@ CREATE TABLE IF NOT EXISTS stripe_purchases (
 );
 
 CREATE INDEX IF NOT EXISTS stripe_purchases_user_id_idx ON stripe_purchases (user_id);
+
+-- Proof of which Terms & Conditions / Privacy Policy version each user
+-- agreed to at signup, and when (see config/legal.js for the current version).
+-- Null for accounts created before the terms existed.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMP;
+
+-- Whether Stripe Checkout recorded the buyer accepting the Terms (incl. the
+-- loss of the right to cancel digital content) before paying.
+ALTER TABLE stripe_purchases ADD COLUMN IF NOT EXISTS terms_accepted BOOLEAN NOT NULL DEFAULT FALSE;

@@ -525,8 +525,8 @@
            properties in JS, right before this stage plays; the 0px/transparent
            fallbacks keep this invisible if they're ever unset). */
         .egg-stage.stage-cracked {
-            animation: eggCrack calc(0.4s * var(--duration-scale)) ease-in-out,
-                       rarityGlow calc(0.4s * var(--duration-scale)) ease-in-out;
+            animation: eggCrack calc(1.2s * var(--duration-scale)) ease-in-out,
+                       rarityGlow calc(1.2s * var(--duration-scale)) ease-in-out;
             opacity: 0.95;
         }
 
@@ -683,6 +683,34 @@
 
         .card.in-team:hover {
             box-shadow: 0 0 0 3px #8b5cf6, 0 8px 20px var(--shadow-color-strong);
+        }
+
+        /* Undiscovered ducks: same card layout as the collection, greyed out and
+           non-interactive (no lift, no tilt, no action bar). */
+        .undiscovered-section {
+            margin-top: 40px;
+        }
+
+        .undiscovered-empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--muted-color);
+            padding: 24px 0;
+        }
+
+        .card.undiscovered-card {
+            filter: grayscale(1);
+            opacity: 0.55;
+            cursor: default;
+        }
+
+        .card.undiscovered-card:hover {
+            transform: none;
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .card.undiscovered-card .card-emoji {
+            filter: brightness(0.5);
         }
 
         .card-action-bar {
@@ -1488,21 +1516,32 @@
         .daily-reward-days {
             display: flex;
             justify-content: center;
+            flex-wrap: wrap;
             gap: 8px;
             margin-bottom: 20px;
         }
 
         .daily-reward-day {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
+            width: 52px;
+            padding: 8px 0;
+            border-radius: 10px;
             display: flex;
+            flex-direction: column;
             align-items: center;
-            justify-content: center;
-            font-size: 13px;
+            gap: 2px;
+            font-size: 11px;
             font-weight: 600;
             background: var(--hover-bg);
             color: var(--muted-color);
+        }
+
+        .daily-reward-day-amount {
+            font-size: 14px;
+            color: var(--text-color);
+        }
+
+        .daily-reward-day.claimed .daily-reward-day-amount {
+            color: white;
         }
 
         .daily-reward-day.claimed {
@@ -1703,6 +1742,105 @@
             padding: 0;
         }
 
+        /* Legal: footer strip, Terms/Privacy modals, signup consent checkbox */
+        .legal-footer {
+            flex-shrink: 0;
+            padding: 8px 16px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted-color);
+            background: var(--bg-color);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .legal-link {
+            background: none;
+            border: none;
+            padding: 0;
+            font: inherit;
+            color: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        .legal-link:hover {
+            color: var(--text-color);
+        }
+
+        .legal-footer-sep {
+            margin: 0 8px;
+        }
+
+        .legal-modal-content {
+            text-align: left;
+            width: 640px;
+            max-width: 92vw;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 32px 36px;
+        }
+
+        .legal-modal-content h2 {
+            font-size: 24px;
+            color: var(--text-color);
+            margin-bottom: 4px;
+        }
+
+        .legal-modal-content h3 {
+            font-size: 15px;
+            color: var(--text-color);
+            margin: 20px 0 6px;
+        }
+
+        .legal-modal-content p,
+        .legal-modal-content li {
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-color);
+        }
+
+        .legal-modal-content p {
+            margin-bottom: 8px;
+        }
+
+        .legal-modal-content ul {
+            margin: 0 0 8px 20px;
+        }
+
+        .legal-modal-content .legal-updated {
+            font-size: 12px;
+            color: var(--muted-color);
+        }
+
+        .legal-consent {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--muted-color);
+        }
+
+        .legal-consent input {
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .legal-consent .legal-link {
+            color: var(--text-color);
+            font-weight: 600;
+        }
+
+        .shop-legal-note {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted-color);
+            max-width: 560px;
+            margin: 16px auto 0;
+            line-height: 1.5;
+        }
+
         /* Utility */
         .hidden {
             display: none !important;
@@ -1814,6 +1952,14 @@
                 </select>
             </div>
             <div class="card-grid" id="cardGrid"></div>
+
+            <div class="undiscovered-section">
+                <div class="team-section-header">
+                    <div class="team-section-title">Undiscovered Ducks</div>
+                    <div class="team-count" id="undiscoveredCount"></div>
+                </div>
+                <div class="card-grid" id="undiscoveredGrid"></div>
+            </div>
         </div>
 
         <!-- Leaderboard Content -->
@@ -1833,6 +1979,11 @@
             </div>
             <div id="shopBody"></div>
         </div>
+    </div>
+    <div class="legal-footer">
+        <button class="legal-link" data-legal="termsModal">Terms &amp; Conditions</button>
+        <span class="legal-footer-sep">·</span>
+        <button class="legal-link" data-legal="privacyModal">Privacy Policy</button>
     </div>
     <div class="bottom-nav-spacer"></div>
 </div>
@@ -1935,6 +2086,13 @@
                 <label class="auth-label" for="registerConfirmPassword">Confirm Password</label>
                 <input class="auth-input" type="password" id="registerConfirmPassword" autocomplete="new-password" required>
             </div>
+            <label class="legal-consent">
+                <input type="checkbox" id="registerAgree" required>
+                <span>I am 13 or older and agree to the
+                    <button type="button" class="legal-link" data-legal="termsModal">Terms &amp; Conditions</button>
+                    and
+                    <button type="button" class="legal-link" data-legal="privacyModal">Privacy Policy</button>.</span>
+            </label>
             <div class="auth-error" id="registerError"></div>
             <button type="submit" class="auth-submit-btn" id="registerSubmit">Sign Up</button>
         </form>
@@ -2037,6 +2195,127 @@
     </div>
 </div>
 
+<!-- Legal modals. Kept last among the modals so they stack above the signup
+     form when opened from its consent checkbox. The operator name and
+     contact email are filled in from LEGAL_OPERATOR_NAME / LEGAL_CONTACT_EMAIL
+     in the script below. -->
+<div id="termsModal" class="hatch-modal hidden">
+    <div class="modal-content legal-modal-content">
+        <button class="card-inspection-close" id="termsClose">✕</button>
+        <h2>Terms &amp; Conditions</h2>
+        <p class="legal-updated">Last updated: 21 September 2026</p>
+
+        <h3>1. About Duck RNG</h3>
+        <p>Duck RNG is an online game for entertainment, run by <span data-legal-operator></span> ("we", "us"). By creating an account or using the game you agree to these terms. If you don't agree, please don't use the game.</p>
+
+        <h3>2. Your account</h3>
+        <ul>
+            <li>You must be at least 13 to create an account. If you are under 18, you need a parent or guardian's permission to buy tokens.</li>
+            <li>Give us a real email address and keep your password private. You are responsible for what happens on your account.</li>
+            <li>Your username, and the ducks and team you have collected, are shown on the public leaderboard. Don't pick a username that is offensive, hateful or impersonates someone else.</li>
+        </ul>
+
+        <h3>3. Tokens and ducks are virtual</h3>
+        <p>Tokens and ducks are virtual items that exist only inside the game. They have no cash value, can't be sold, traded or transferred, and can't be exchanged for money. You get a limited licence to use them in the game; you don't own them as property. We may rebalance, rename, add or remove ducks, eggs and prices as the game develops. If your account is closed, its tokens and ducks are lost.</p>
+
+        <h3>4. Hatching, odds and pity</h3>
+        <p>Each hatch costs tokens and gives a random duck. We can't and don't promise that you will get any particular duck or rarity.</p>
+        <ul>
+            <li>The chance of each rarity is based on these relative weights: common 60, rare 20, epic 5, legendary 1, mythical 0.1.</li>
+            <li>Each egg only contains some rarities. For a given egg, the weights are shared out among only the rarities that egg actually holds, so your real chances depend on which egg you open.</li>
+            <li>Within a rarity, every duck from that egg is equally likely.</li>
+            <li>Pity: after 9 hatches in a row without an epic or better, your next hatch is guaranteed to be at least epic. After 69 hatches in a row without a legendary or better, your next hatch is guaranteed to be at least legendary. A guarantee only applies when the egg you open contains a duck of that rarity, and it waits for you otherwise. Pity progress is tracked across all eggs and saved to your account.</li>
+        </ul>
+
+        <h3>5. Buying tokens</h3>
+        <p>Tokens are sold in packages, priced in pounds sterling (GBP) in the Shop. Payments are handled by Stripe; we never see or store your card details. Tokens are added to your account once Stripe confirms your payment, usually within moments. If you are charged and your tokens don't arrive, contact us and we'll fix it.</p>
+
+        <h3>6. Refunds and your right to cancel</h3>
+        <p>Tokens are digital content that we deliver straight away. By buying tokens you ask us to deliver them immediately, and you agree that once they are added to your account you lose any right to cancel the purchase that you would otherwise have (for example the 14-day cancellation right for UK and EU consumers). Purchases are otherwise non-refundable, except where the law requires a refund, or where we charged you by mistake or failed to deliver what you paid for. Nothing here affects your statutory rights.</p>
+
+        <h3>7. Daily rewards and free tokens</h3>
+        <p>Daily rewards and free starting tokens are a gift, not a promise. We may change or stop them at any time. Free tokens have no cash value either.</p>
+
+        <h3>8. Fair play</h3>
+        <p>Don't cheat or try to gain tokens or ducks in ways we haven't intended. That includes exploiting bugs, using scripts or bots, editing or replaying requests to the server, using unofficial codes or tools, running multiple accounts to farm rewards, or attacking or overloading the service. If you find a bug, please tell us instead of using it. We may remove ill-gotten items, and suspend or close accounts that break these rules.</p>
+
+        <h3>9. Availability and changes</h3>
+        <p>We work to keep the game running but it is provided "as is", and we don't promise it will always be available or free from errors or data loss. We may change, pause or stop the game, or update these terms. If we make a significant change to these terms we'll tell you in the game; continuing to play after that means you accept the updated terms.</p>
+
+        <h3>10. Closing your account</h3>
+        <p>You can ask us to delete your account at any time (see Contact below). We may suspend or close an account that breaks these terms.</p>
+
+        <h3>11. Our responsibility</h3>
+        <p>Nothing in these terms limits liability that can't legally be limited, including for death or personal injury caused by negligence, for fraud, or your statutory consumer rights. Subject to that, we are not liable for loss of virtual items, or for indirect or unforeseeable losses, arising from your use of the game, and our total liability to you for anything relating to the game is limited to the amount you paid us in the 12 months before the claim.</p>
+
+        <h3>12. Governing law</h3>
+        <p>These terms are governed by the laws of England and Wales, and the courts there can hear disputes. If you live elsewhere, you also keep any mandatory consumer protections of your home country.</p>
+
+        <h3>13. Contact</h3>
+        <p>Questions, refund requests or account deletion: <span data-legal-contact></span></p>
+    </div>
+</div>
+
+<div id="privacyModal" class="hatch-modal hidden">
+    <div class="modal-content legal-modal-content">
+        <button class="card-inspection-close" id="privacyClose">✕</button>
+        <h2>Privacy Policy</h2>
+        <p class="legal-updated">Last updated: 21 September 2026</p>
+
+        <h3>1. Who we are</h3>
+        <p><span data-legal-operator></span> runs Duck RNG and is responsible for your personal data ("we", "us"). Contact: <span data-legal-contact></span></p>
+
+        <h3>2. What we collect</h3>
+        <ul>
+            <li><strong>Account details:</strong> your email address, username and password. Your password is stored only as a one-way hash; we can't read it.</li>
+            <li><strong>Game data:</strong> the ducks you own, your team, your token balance, your daily reward streak, your selected egg, and your pity progress.</li>
+            <li><strong>Activity:</strong> when your account was created and when you last logged in.</li>
+            <li><strong>Purchases:</strong> for each token purchase, the Stripe checkout reference, the tokens granted, the amount and currency. Your card details go directly to Stripe and we never see them.</li>
+            <li><strong>Password resets:</strong> if you ask for a reset we create a single-use, time-limited (30 minutes) link and email it to you. Only a hash of the link's token is stored.</li>
+            <li><strong>Technical data:</strong> our servers log each request, including your IP address, browser type and the page requested. We use the IP address to keep the service secure and to limit abuse such as repeated login attempts.</li>
+        </ul>
+        <p>If you play without an account, your progress stays in your own browser and we don't receive it.</p>
+
+        <h3>3. What is stored in your browser</h3>
+        <p>The game uses your browser's local storage (not advertising cookies) to keep you logged in for up to 7 days, and to remember your ducks, team, pity progress, settings and, for guests, token balance. We don't use analytics or advertising trackers. You can clear this data in your browser at any time, which will log you out. Stripe's own checkout page may set its own cookies.</p>
+
+        <h3>4. Why we use your data</h3>
+        <ul>
+            <li>To provide your account, save your game and process your purchases (because it is needed to run the game you signed up for).</li>
+            <li>To keep the game secure, prevent cheating and abuse, and fix problems (our legitimate interests).</li>
+            <li>To keep purchase records and meet tax and accounting rules (a legal obligation).</li>
+        </ul>
+        <p>We don't sell your data, and we don't use it for advertising.</p>
+
+        <h3>5. The public leaderboard</h3>
+        <p>Your username, your ducks and your team are visible to anyone who opens the leaderboard, including people who aren't logged in. Your email address is never shown. Don't use a username that identifies you if you'd rather stay anonymous.</p>
+
+        <h3>6. Who we share data with</h3>
+        <ul>
+            <li><strong>Stripe</strong> to take payments.</li>
+            <li><strong>Resend</strong> to send account emails such as password resets.</li>
+            <li><strong>Railway</strong> to host our server and database.</li>
+            <li><strong>Cloudflare</strong> to host and deliver the website.</li>
+        </ul>
+        <p>These providers only get the data they need to do their job. Some of them process data outside the UK and European Economic Area; where they do, this is protected by approved safeguards such as standard contractual clauses. We may also disclose data if the law requires it.</p>
+
+        <h3>7. How long we keep it</h3>
+        <p>We keep your account and game data until you delete your account. Server logs are kept only as long as needed for security and troubleshooting. Stripe keeps its own payment records for as long as the law requires. When you delete your account we delete your account, game data and purchase records from our database.</p>
+
+        <h3>8. Your rights</h3>
+        <p>You can ask us for a copy of your data, to correct it, to delete it, to restrict or object to how we use it, or to move it to another service. Contact us and we'll respond within one month. If you're unhappy with how we handle your data you can complain to the UK Information Commissioner's Office (ico.org.uk) or to your local data protection authority.</p>
+
+        <h3>9. Security</h3>
+        <p>Passwords are hashed, traffic is encrypted in transit, and we limit login attempts. No online service is perfectly secure, so please use a strong, unique password.</p>
+
+        <h3>10. Children</h3>
+        <p>Duck RNG is not for children under 13. If we learn that we hold data from a child under 13, we'll delete it.</p>
+
+        <h3>11. Changes</h3>
+        <p>We may update this policy. The date at the top shows when it last changed; for significant changes we'll tell you in the game.</p>
+    </div>
+</div>
+
 <script>
     /* ============================================
        EGG OPENING ANIMATION CONTROLLER
@@ -2115,9 +2394,9 @@
                 stage.style.setProperty('--rarity-glow-size', glow ? glow.size : '0px');
             });
 
-            // Wait for crack animation to complete (0.4s, scaled by animation speed setting)
+            // Wait for crack animation to complete (1.2s, scaled by animation speed setting)
             return new Promise(resolve => {
-                setTimeout(resolve, scaledDelay(400));
+                setTimeout(resolve, scaledDelay(1200));
             });
         }
 
@@ -2132,9 +2411,10 @@
                 stage.innerHTML = renderDuckDisplay(duckTypes[i], 120);
             });
 
-            // Wait for pop animation to complete (0.5s, scaled by animation speed setting)
+            // Wait for the pop animation (0.5s) plus 1s of just looking at the
+            // duck before the result modal appears (scaled by animation speed setting)
             return new Promise(resolve => {
-                setTimeout(resolve, scaledDelay(500));
+                setTimeout(resolve, scaledDelay(1000));
             });
         }
 
@@ -2261,7 +2541,17 @@
         const rank = RARITY_ORDER.indexOf(rarity);
         epicPityCount = rank >= RARITY_ORDER.indexOf('epic') ? 0 : epicPityCount + 1;
         legendaryPityCount = rank >= RARITY_ORDER.indexOf('legendary') ? 0 : legendaryPityCount + 1;
+        capPityCounters();
         savePityCounters();
+    }
+
+    // A counter never builds past its threshold: at most one guarantee per
+    // rarity can ever be pending, however many hatches an egg that can't
+    // fulfill it goes through. Also normalizes older saves that had already
+    // climbed past the threshold.
+    function capPityCounters() {
+        epicPityCount = Math.min(epicPityCount, EPIC_PITY_THRESHOLD);
+        legendaryPityCount = Math.min(legendaryPityCount, LEGENDARY_PITY_THRESHOLD);
     }
 
     // Two-step pick: choose a rarity (pity-aware), then pick uniformly among
@@ -2371,6 +2661,76 @@
         });
         document.getElementById('eggCarouselArea').classList.toggle('hidden', mode !== 'standard');
         document.getElementById('limitedCarouselArea').classList.toggle('hidden', mode !== 'limited');
+    }
+
+    /* ============================================
+       CONFETTI
+       ============================================
+       Dependency-free canvas burst. Uses a single full-screen, click-through
+       canvas above the modals (z-index 2000) that's created on demand and
+       removed once every piece has fallen off-screen. */
+
+    const CONFETTI_COLORS = ['#f59e0b', '#ef4444', '#8b5cf6', '#3b82f6', '#10b981', '#ec4899', '#fde047'];
+    const CONFETTI_PIECES = 140;
+    const CONFETTI_GRAVITY = 900; // px/sec^2
+    const CONFETTI_DRAG = 0.6;    // per-second velocity decay
+
+    function launchConfetti() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        const canvas = document.createElement('canvas');
+        canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2000';
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        document.body.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+
+        // Two bursts from the lower corners, angled inward and up.
+        const pieces = Array.from({ length: CONFETTI_PIECES }, (_, i) => {
+            const fromLeft = i % 2 === 0;
+            const angle = (fromLeft ? -60 : -120) * Math.PI / 180 + randomRange(-0.5, 0.5);
+            const speed = randomRange(500, 1100);
+            return {
+                x: fromLeft ? 0 : canvas.width,
+                y: canvas.height * 0.8,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                w: randomRange(6, 11),
+                h: randomRange(4, 7),
+                rot: Math.random() * Math.PI * 2,
+                spin: randomRange(-10, 10),
+                color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]
+            };
+        });
+
+        let last = performance.now();
+        function frame(now) {
+            const dt = Math.min((now - last) / 1000, 0.05);
+            last = now;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            let alive = 0;
+            for (const p of pieces) {
+                p.vx *= Math.max(0, 1 - CONFETTI_DRAG * dt);
+                p.vy = p.vy * Math.max(0, 1 - CONFETTI_DRAG * dt) + CONFETTI_GRAVITY * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.rot += p.spin * dt;
+                if (p.y > canvas.height + 20) continue;
+                alive++;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+            }
+
+            if (alive > 0) requestAnimationFrame(frame);
+            else canvas.remove();
+        }
+        requestAnimationFrame(frame);
     }
 
     const HATCH_COST = 50;
@@ -2491,6 +2851,7 @@
         }
 
         openModal('hatchModal');
+        launchConfetti();
     }
 
     /* ============================================
@@ -2814,9 +3175,38 @@
         bar.style.left = `${rect.left + rect.width / 2}px`;
     }
 
+    // Every duck in the system the user doesn't own yet, greyed out and
+    // ordered by rarity (ties keep allDucks order). Shows the name, rarity
+    // and source egg as a hint for where to hunt for it.
+    function renderUndiscoveredSection() {
+        const ownedNames = new Set(userDucks.map(d => d.type.name));
+        const undiscovered = allDucks
+            .filter(d => !ownedNames.has(d.name))
+            .sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
+
+        document.getElementById('undiscoveredCount').textContent =
+            `${allDucks.length - undiscovered.length}/${allDucks.length} discovered`;
+
+        const grid = document.getElementById('undiscoveredGrid');
+        if (undiscovered.length === 0) {
+            grid.innerHTML = '<div class="undiscovered-empty">You\'ve discovered every duck! 🎉</div>';
+            return;
+        }
+
+        grid.innerHTML = undiscovered.map(type => `
+            <div class="card undiscovered-card">
+                <div class="card-emoji">${renderDuckDisplay(type, 50)}</div>
+                <div class="card-name">${type.name}</div>
+                <div class="card-rarity rarity-${type.rarity}">${type.rarity.toUpperCase()}</div>
+                <div class="card-count">${type.egg}</div>
+            </div>
+        `).join('');
+    }
+
     function renderCollection() {
         renderTeamSection();
         renderCardGrid();
+        renderUndiscoveredSection();
     }
 
     // Card 3D-rotation drag + click-to-select are wired once (not per render)
@@ -3061,6 +3451,7 @@
                 const parsed = JSON.parse(saved);
                 if (Number.isFinite(parsed.epic)) epicPityCount = parsed.epic;
                 if (Number.isFinite(parsed.legendary)) legendaryPityCount = parsed.legendary;
+                capPityCounters();
             }
         } catch (e) {
             console.warn('Failed to load pity counters:', e);
@@ -3289,11 +3680,17 @@
         if (currentTab === 'shop') renderShop();
     }
 
+    // Version of the Terms & Privacy Policy shown in the legal modals, sent at
+    // signup so the server can record which one was accepted. The server
+    // (server/config/legal.js, same constant name) rejects any other value —
+    // keep the two in sync manually and bump both when the legal text changes.
+    const TERMS_VERSION = '2026-09-21';
+
     async function apiRegister(email, username, password, confirmPassword) {
         const res = await fetch(`${API_BASE}/auth/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, username, password, confirmPassword })
+            body: JSON.stringify({ email, username, password, confirmPassword, termsVersion: TERMS_VERSION })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Registration failed');
@@ -3383,20 +3780,28 @@
             let cls = '';
             if (day < nextDay || (!available && day <= streak)) cls = 'claimed';
             else if (day === nextDay && available) cls = 'today';
-            return `<div class="daily-reward-day ${cls}">${day}</div>`;
+            return `<div class="daily-reward-day ${cls}">
+                <span>Day ${day}</span>
+                <span class="daily-reward-day-amount">${reward}</span>
+                <span>🪙</span>
+            </div>`;
         }).join('');
 
         const btn = document.getElementById('dailyRewardClaimBtn');
         if (available) {
-            btn.disabled = false;
             btn.textContent = `Claim ${DAILY_REWARD_TIERS[nextDay - 1]} 🪙`;
         } else {
-            btn.disabled = true;
             btn.textContent = 'Come back tomorrow!';
         }
     }
 
     async function claimDailyReward() {
+        // Already claimed today: the button reads "Come back tomorrow!" and just dismisses the modal.
+        if (!currentUser.dailyRewardAvailable) {
+            closeModal('dailyRewardModal');
+            return;
+        }
+
         const errorEl = document.getElementById('dailyRewardError');
         errorEl.textContent = '';
 
@@ -3413,6 +3818,7 @@
             currentUser.dailyRewardAvailable = false;
             renderAuthArea();
             renderDailyRewardModal();
+            launchConfetti();
         } catch (e) {
             errorEl.textContent = e.message;
         }
@@ -3476,6 +3882,11 @@
                 }).join('')}
             </div>
             <div class="auth-error" id="shopPurchaseError" style="text-align: center;"></div>
+            <div class="shop-legal-note">
+                Tokens are virtual items with no cash value and are delivered immediately. By buying, you agree to our
+                <button class="legal-link" data-legal="termsModal">Terms &amp; Conditions</button>,
+                including that you lose your right to cancel once tokens are added to your account.
+            </div>
         `;
 
         body.querySelectorAll('.shop-package-buy-btn').forEach(btn => {
@@ -3580,6 +3991,7 @@
                 pruneSelectedTeam();
                 epicPityCount = Number.isInteger(data.epicPityCount) && data.epicPityCount >= 0 ? data.epicPityCount : 0;
                 legendaryPityCount = Number.isInteger(data.legendaryPityCount) && data.legendaryPityCount >= 0 ? data.legendaryPityCount : 0;
+                capPityCounters();
                 savePityCounters();
             } else {
                 // First time this account has synced — upload whatever was played locally/anonymously.
@@ -3616,6 +4028,13 @@
         } catch (e) {
             clearAuth();
         }
+    }
+
+    // ?legal=terms or ?legal=privacy opens that page directly — this is the
+    // URL to give Stripe as the Terms of Service link in its Dashboard.
+    function checkForLegalLink() {
+        const modalId = { terms: 'termsModal', privacy: 'privacyModal' }[new URLSearchParams(window.location.search).get('legal')];
+        if (modalId) openModal(modalId);
     }
 
     function checkForPasswordResetLink() {
@@ -3848,6 +4267,22 @@
             if (e.target === el) switchTab('hatch');
         });
     });
+    // Terms & Privacy. Placeholders — set these to the real operator and a
+    // monitored inbox before going live; they're shown to players as-is.
+    const LEGAL_OPERATOR_NAME = 'REPLACE_WITH_YOUR_NAME_OR_BUSINESS';
+    const LEGAL_CONTACT_EMAIL = 'REPLACE_WITH_CONTACT_EMAIL';
+
+    document.querySelectorAll('[data-legal-operator]').forEach(el => { el.textContent = LEGAL_OPERATOR_NAME; });
+    document.querySelectorAll('[data-legal-contact]').forEach(el => { el.textContent = LEGAL_CONTACT_EMAIL; });
+
+    // Delegated so links inside re-rendered content (the Shop) keep working.
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-legal]');
+        if (link) openModal(link.dataset.legal);
+    });
+    document.getElementById('termsClose').addEventListener('click', () => closeModal('termsModal'));
+    document.getElementById('privacyClose').addEventListener('click', () => closeModal('privacyModal'));
+
     document.getElementById('dailyRewardClose').addEventListener('click', () => closeModal('dailyRewardModal'));
     document.getElementById('dailyRewardClaimBtn').addEventListener('click', claimDailyReward);
     document.getElementById('cardInspectionClose').addEventListener('click', () => closeModal('cardInspectionModal'));
@@ -3898,6 +4333,7 @@
         await loadAuth();
         checkForPasswordResetLink();
         checkForPurchaseRedirect();
+        checkForLegalLink();
     }
 
     initializeApp();

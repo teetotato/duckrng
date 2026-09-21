@@ -88,6 +88,7 @@ describe('POST /api/stripe/webhook', () => {
                     id: 'sess_1',
                     amount_total: 499,
                     currency: 'gbp',
+                    consent: { terms_of_service: 'accepted' },
                     metadata: { userId: 'user-1', tokens: '1750', packageId: 'medium' }
                 }
             }
@@ -105,6 +106,10 @@ describe('POST /api/stripe/webhook', () => {
             .send(Buffer.from('{}'));
 
         expect(res.status).toBe(200);
+        expect(client.query).toHaveBeenCalledWith(
+            expect.stringContaining('terms_accepted'),
+            ['sess_1', 'user-1', 1750, 499, 'gbp', true]
+        );
         expect(client.query).toHaveBeenCalledWith(
             'UPDATE users SET tokens = tokens + $1 WHERE id = $2',
             [1750, 'user-1']

@@ -11,6 +11,7 @@ jest.mock('../utils/mailer', () => ({
 
 const pool = require('../config/database');
 const { sendPasswordResetEmail } = require('../utils/mailer');
+const { TERMS_VERSION } = require('../config/legal');
 const app = require('../app');
 
 // /reset-password runs its writes inside a pool.connect() transaction; give
@@ -24,9 +25,22 @@ function mockDbClient() {
 afterEach(() => jest.clearAllMocks());
 
 describe('POST /api/auth/register', () => {
+    it('rejects signup without accepting the current terms', async () => {
+        const res = await request(app).post('/api/auth/register').send({
+            email: 'a@b.com',
+            username: 'ducklover',
+            password: 'password1',
+            confirmPassword: 'password1'
+        });
+        expect(res.status).toBe(400);
+        expect(res.body.error).toMatch(/Terms/);
+        expect(pool.query).not.toHaveBeenCalled();
+    });
+
     it('rejects an invalid email', async () => {
         const res = await request(app).post('/api/auth/register').send({
             email: 'not-an-email',
+            termsVersion: TERMS_VERSION,
             username: 'ducklover',
             password: 'password1',
             confirmPassword: 'password1'
@@ -38,6 +52,7 @@ describe('POST /api/auth/register', () => {
     it('rejects a password without a number', async () => {
         const res = await request(app).post('/api/auth/register').send({
             email: 'a@b.com',
+            termsVersion: TERMS_VERSION,
             username: 'ducklover',
             password: 'nonumbershere',
             confirmPassword: 'nonumbershere'
@@ -48,6 +63,7 @@ describe('POST /api/auth/register', () => {
     it('rejects mismatched passwords', async () => {
         const res = await request(app).post('/api/auth/register').send({
             email: 'a@b.com',
+            termsVersion: TERMS_VERSION,
             username: 'ducklover',
             password: 'password1',
             confirmPassword: 'password2'
@@ -59,6 +75,7 @@ describe('POST /api/auth/register', () => {
         pool.query.mockResolvedValueOnce({ rows: [{ id: 'existing-id' }] });
         const res = await request(app).post('/api/auth/register').send({
             email: 'taken@example.com',
+            termsVersion: TERMS_VERSION,
             username: 'ducklover',
             password: 'password1',
             confirmPassword: 'password1'
@@ -83,12 +100,17 @@ describe('POST /api/auth/register', () => {
 
         const res = await request(app).post('/api/auth/register').send({
             email: 'new@example.com',
+            termsVersion: TERMS_VERSION,
             username: 'newduck',
             password: 'password1',
             confirmPassword: 'password1'
         });
 
         expect(res.status).toBe(201);
+        expect(pool.query).toHaveBeenLastCalledWith(
+            expect.stringContaining('terms_accepted_at'),
+            expect.arrayContaining([TERMS_VERSION])
+        );
         expect(res.body.token).toBeDefined();
         expect(res.body.user.dailyRewardAvailable).toBe(true);
     });
