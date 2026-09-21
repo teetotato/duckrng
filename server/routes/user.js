@@ -2,10 +2,18 @@ const express = require('express');
 const pool = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const logger = require('../utils/logger');
+const { calculateTeamPoints } = require('../config/ducks');
+const { currentWeekStartUTC } = require('../utils/week');
 
 const router = express.Router();
 
 const MAX_TEAM_SIZE = 6;
+
+// What one egg costs, and the most eggs one hatch action can open ("Hatch 3"
+// today). duck_game_enhanced.html has a display-side HATCH_COST — keep both in
+// sync manually; there's no shared module between the frontend and backend.
+const HATCH_COST = 50;
+const MAX_EGGS_PER_HATCH = 10;
 
 // Source of truth for the payout schedule — duck_game_enhanced.html has a
 // display-only copy under the same constant name. Keep both in sync manually;
@@ -53,17 +61,41 @@ router.get('/profile', requireAuth, async (req, res) => {
 });
 
 router.post('/tokens/spend', requireAuth, async (req, res) => {
-    const { amount } = req.body || {};
+    const { amount, eggs } = req.body || {};
 
     if (typeof amount !== 'number' || amount <= 0) {
         return res.status(400).json({ error: 'A positive amount is required' });
     }
 
+    // `eggs` marks the spend as paying for a hatch, which also counts toward
+    // the weekly hatch leaderboard. The amount has to match the eggs exactly,
+    // so the weekly count can't be inflated without actually spending tokens.
+    const isHatch = eggs !== undefined;
+    if (isHatch && (!Number.isInteger(eggs) || eggs < 1 || eggs > MAX_EGGS_PER_HATCH || amount !== eggs * HATCH_COST)) {
+        return res.status(400).json({ error: 'Invalid hatch' });
+    }
+
     try {
-        const result = await pool.query(
-            'UPDATE users SET tokens = tokens - $1 WHERE id = $2 AND tokens >= $1 RETURNING tokens',
-            [amount, req.user.userId]
-        );
+        // One statement, so the tokens and the weekly count change together or
+        // not at all (the second CTE only inserts when the first one spent).
+        const result = isHatch
+            ? await pool.query(
+                `WITH spent AS (
+                    UPDATE users SET tokens = tokens - $1 WHERE id = $2 AND tokens >= $1 RETURNING tokens
+                ), counted AS (
+                    INSERT INTO weekly_hatches (user_id, week_start, eggs)
+                    SELECT $2, $3::date, $4 FROM spent
+                    ON CONFLICT (user_id, week_start)
+                    DO UPDATE SET eggs = weekly_hatches.eggs + $4, updated_at = NOW()
+                    RETURNING 1
+                )
+                SELECT tokens FROM spent`,
+                [amount, req.user.userId, currentWeekStartUTC(), eggs]
+            )
+            : await pool.query(
+                'UPDATE users SET tokens = tokens - $1 WHERE id = $2 AND tokens >= $1 RETURNING tokens',
+                [amount, req.user.userId]
+            );
 
         if (result.rows.length === 0) {
             return res.status(409).json({ error: 'Not enough tokens' });
@@ -163,15 +195,21 @@ router.put('/game-data', requireAuth, async (req, res) => {
 
     const epicPity = toPityCount(epicPityCount);
     const legendaryPity = toPityCount(legendaryPityCount);
+    const points = calculateTeamPoints(userDucks, selectedTeam);
 
     try {
+        // high_points is the best team score the player has ever had: it only
+        // ever rises (swapping to a weaker team doesn't lower it), and
+        // high_points_at (the leaderboard tiebreak) moves only when it does.
         await pool.query(
-            `INSERT INTO game_data (user_id, user_ducks, current_egg_index, selected_team, epic_pity_count, legendary_pity_count)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            `INSERT INTO game_data (user_id, user_ducks, current_egg_index, selected_team, epic_pity_count, legendary_pity_count, high_points)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (user_id)
              DO UPDATE SET user_ducks = $2, current_egg_index = $3, selected_team = $4,
-                           epic_pity_count = $5, legendary_pity_count = $6, updated_at = NOW()`,
-            [req.user.userId, JSON.stringify(userDucks), currentEggIndex, JSON.stringify(selectedTeam), epicPity, legendaryPity]
+                           epic_pity_count = $5, legendary_pity_count = $6, updated_at = NOW(),
+                           high_points_at = CASE WHEN $7 > game_data.high_points THEN NOW() ELSE game_data.high_points_at END,
+                           high_points = GREATEST(game_data.high_points, $7)`,
+            [req.user.userId, JSON.stringify(userDucks), currentEggIndex, JSON.stringify(selectedTeam), epicPity, legendaryPity, points]
         );
 
         res.json({ saved: true, timestamp: new Date().toISOString() });

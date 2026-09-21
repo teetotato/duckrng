@@ -67,6 +67,39 @@ describe('POST /api/user/tokens/spend', () => {
             .send({ amount: 5000 });
         expect(res.status).toBe(409);
     });
+
+    it('counts eggs toward the weekly leaderboard when the spend is a hatch', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [{ tokens: 850 }] });
+        const res = await request(app).post('/api/user/tokens/spend')
+            .set('Authorization', authHeader())
+            .send({ amount: 150, eggs: 3 });
+        expect(res.status).toBe(200);
+        expect(res.body.tokens).toBe(850);
+        expect(pool.query).toHaveBeenLastCalledWith(
+            expect.stringContaining('weekly_hatches'),
+            [150, 'user-1', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 3]
+        );
+    });
+
+    it('rejects a hatch whose amount does not match the egg count', async () => {
+        mockAuthOk();
+        const res = await request(app).post('/api/user/tokens/spend')
+            .set('Authorization', authHeader())
+            .send({ amount: 50, eggs: 3 });
+        expect(res.status).toBe(400);
+        expect(pool.query).toHaveBeenCalledTimes(1); // only the requireAuth lookup
+    });
+
+    it('rejects a non-integer or oversized egg count', async () => {
+        for (const eggs of [0, 1.5, 11, '3']) {
+            mockAuthOk();
+            const res = await request(app).post('/api/user/tokens/spend')
+                .set('Authorization', authHeader())
+                .send({ amount: 50 * (Number(eggs) || 1), eggs });
+            expect(res.status).toBe(400);
+        }
+    });
 });
 
 describe('POST /api/user/daily-reward/claim', () => {
@@ -155,6 +188,25 @@ describe('PUT /api/user/game-data', () => {
         expect(pool.query).toHaveBeenLastCalledWith(
             expect.stringContaining('epic_pity_count'),
             expect.arrayContaining([7, 42])
+        );
+    });
+
+    it("computes all-time points server-side from the saved team, counting each duck once", async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [] });
+        await request(app).put('/api/user/game-data')
+            .set('Authorization', authHeader())
+            .send({
+                userDucks: [
+                    { typeName: 'Ruby', count: 3, egg: 'Red Egg', obtained: '2026-09-21' },
+                    { typeName: 'Golden', count: 1, egg: 'Yellow Egg', obtained: '2026-09-21' }
+                ],
+                currentEggIndex: 0,
+                selectedTeam: ['Golden', 'Golden', 'Ruby']
+            });
+        expect(pool.query).toHaveBeenLastCalledWith(
+            expect.stringContaining('GREATEST(game_data.high_points'),
+            expect.arrayContaining([310])
         );
     });
 

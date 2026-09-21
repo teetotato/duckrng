@@ -206,7 +206,150 @@
             left: 0;
             width: 64px;
             height: 64px;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* The hatch panel is centered over the farm and would swallow clicks
+           meant for ducks walking behind its empty space, so only its actual
+           contents take pointer events, not its bounding box. */
+        .hatch-container {
             pointer-events: none;
+        }
+
+        .hatch-container * {
+            pointer-events: auto;
+        }
+
+        /* Collapsed via the eye toggle: fades out and stops taking clicks so
+           the ducks behind it can be enjoyed (and clicked) unobstructed. */
+        .hatch-container {
+            transition: opacity 0.25s, visibility 0.25s;
+        }
+
+        .hatch-container.collapsed {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .view-toggle-btn {
+            position: absolute;
+            right: 16px;
+            bottom: 16px;
+            z-index: 20;
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: 50%;
+            background: var(--card-bg);
+            color: var(--text-color);
+            box-shadow: 0 4px 12px var(--shadow-color);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s;
+        }
+
+        .view-toggle-btn:hover:not(:disabled) {
+            transform: scale(1.08);
+        }
+
+        .view-toggle-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .view-toggle-btn .view-toggle-eye-off,
+        .view-toggle-btn[aria-pressed="true"] .view-toggle-eye {
+            display: none;
+        }
+
+        .view-toggle-btn[aria-pressed="true"] .view-toggle-eye-off {
+            display: block;
+        }
+
+        /* Carries the click-jump (and the speech bubble along with it) without
+           touching the position / flip / walk-bounce layers around it. */
+        .wander-duck-jump {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .wander-duck-jump.jumping {
+            animation: duckClickJump 1s linear;
+        }
+
+        /* Gravity: the rise decelerates (ease-out) until the peak, then the
+           fall accelerates (ease-in) — the two halves of a parabola — with a
+           short crouch before launch and a beat of rest after landing. */
+        @keyframes duckClickJump {
+            0%, 10% {
+                transform: translateY(0);
+                animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            }
+            50% {
+                transform: translateY(calc(var(--jump-height, 120px) * -1));
+                animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+            }
+            88%, 100% {
+                transform: translateY(0);
+            }
+        }
+
+        /* Squash & stretch on the sprite only (not the jump layer), so the
+           speech bubble riding on the jump layer isn't distorted. Timed to the
+           same 1s: crouch, launch stretch, stretched fall, landing squash. */
+        .wander-duck-sprite.squashing {
+            animation: duckClickSquash 1s ease-out;
+        }
+
+        @keyframes duckClickSquash {
+            0% { transform: scale(1, 1); }
+            10% { transform: scale(1.15, 0.85); }
+            14% { transform: scale(0.9, 1.12); }
+            50% { transform: scale(0.95, 1.06); }
+            88% { transform: scale(0.9, 1.12); }
+            92% { transform: scale(1.2, 0.8); }
+            100% { transform: scale(1, 1); }
+        }
+
+        .duck-speech-bubble {
+            position: absolute;
+            left: 50%;
+            bottom: 100%;
+            margin-bottom: 8px;
+            transform: translateX(calc(-50% + var(--bubble-shift, 0px)));
+            padding: 6px 12px;
+            border-radius: 12px;
+            background: var(--card-bg);
+            color: var(--text-color);
+            box-shadow: 0 4px 12px var(--shadow-color);
+            font-size: 14px;
+            font-weight: 700;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 20;
+            animation: duckBubblePop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Tail pointing down at the duck; stays over the duck's head even when
+           the bubble itself is nudged sideways to stay inside the farm. */
+        .duck-speech-bubble::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: calc(50% - var(--bubble-shift, 0px));
+            transform: translateX(-50%);
+            border: 7px solid transparent;
+            border-top-color: var(--card-bg);
+        }
+
+        @keyframes duckBubblePop {
+            from { opacity: 0; scale: 0.4; }
+            to { opacity: 1; scale: 1; }
         }
 
         .wander-duck-flip {
@@ -998,6 +1141,14 @@
             color: #b45309;
         }
 
+        .card-large-description {
+            font-size: 14px;
+            font-style: italic;
+            line-height: 1.5;
+            color: var(--muted-color);
+            margin: -8px 0 4px;
+        }
+
         .card-large-stats {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -1131,6 +1282,86 @@
 
         .leaderboard-entry.is-self {
             box-shadow: 0 0 0 3px #8b5cf6, 0 4px 12px var(--shadow-color);
+        }
+
+        /* Leaderboard sub-tabs, weekly-reset note, and the pinned "your rank" bar.
+           .lb-panel drops the bottom padding so the sticky bar can sit flush
+           with the bottom edge of the panel instead of floating above it. */
+        .lb-panel {
+            padding-bottom: 0;
+        }
+
+        .leaderboard-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .leaderboard-tab {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 10px;
+            background: var(--card-bg);
+            color: var(--muted-color);
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .leaderboard-tab:hover {
+            color: var(--text-color);
+        }
+
+        .leaderboard-tab.active {
+            background: var(--accent-bg);
+            color: var(--accent-text);
+        }
+
+        .leaderboard-subtitle {
+            text-align: center;
+            font-size: 13px;
+            color: var(--muted-color);
+            margin-bottom: 16px;
+            min-height: 18px;
+        }
+
+        .leaderboard-list {
+            padding-bottom: 16px;
+        }
+
+        .leaderboard-self-bar {
+            position: sticky;
+            bottom: 0;
+            z-index: 5;
+            flex-shrink: 0;
+            margin: 0 -40px;
+            padding: 16px 40px;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border-color);
+            box-shadow: 0 -6px 16px var(--shadow-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            font-size: 15px;
+            color: var(--text-color);
+        }
+
+        .leaderboard-self-bar.hidden {
+            display: none;
+        }
+
+        .leaderboard-self-rank {
+            font-weight: 700;
+            font-size: 20px;
+        }
+
+        .leaderboard-self-detail {
+            color: var(--muted-color);
+            font-size: 13px;
         }
 
         .leaderboard-loading {
@@ -1926,6 +2157,19 @@
             </div>
         </div>
 
+        <!-- Eye toggle: hides the egg carousel to show off the ducks. Only
+             visible on the Hatch tab (see switchTab). -->
+        <button class="view-toggle-btn" id="viewToggleBtn" aria-label="Hide egg carousel" aria-pressed="false">
+            <svg class="view-toggle-eye" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg class="view-toggle-eye-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+            </svg>
+        </button>
+
         <!-- Collection Content -->
         <div id="collectionContent" class="collection-container hidden">
             <div class="collection-header">
@@ -1963,12 +2207,19 @@
         </div>
 
         <!-- Leaderboard Content -->
-        <div id="leaderboardContent" class="leaderboard-container hidden">
+        <div id="leaderboardContent" class="leaderboard-container lb-panel hidden">
             <div class="leaderboard-header">
                 <div class="leaderboard-title">Leaderboard</div>
                 <button class="collection-close-btn" id="leaderboardClose">✕</button>
             </div>
+            <div class="leaderboard-tabs" id="leaderboardTabs">
+                <button class="leaderboard-tab active" data-board="points">🏆 All-Time Points</button>
+                <button class="leaderboard-tab" data-board="weekly">🥚 Weekly Hatches</button>
+            </div>
+            <div class="leaderboard-subtitle" id="leaderboardSubtitle"></div>
             <div class="leaderboard-list" id="leaderboardList"></div>
+            <!-- Your own placement, pinned to the bottom of the panel while the list scrolls -->
+            <div class="leaderboard-self-bar" id="leaderboardSelfBar"></div>
         </div>
 
         <!-- Shop Content -->
@@ -2268,7 +2519,7 @@
         <h3>2. What we collect</h3>
         <ul>
             <li><strong>Account details:</strong> your email address, username and password. Your password is stored only as a one-way hash; we can't read it.</li>
-            <li><strong>Game data:</strong> the ducks you own, your team, your token balance, your daily reward streak, your selected egg, and your pity progress.</li>
+            <li><strong>Game data:</strong> the ducks you own, your team, your token balance, your daily reward streak, your selected egg, your pity progress, your best-ever team score, and how many eggs you hatch each week.</li>
             <li><strong>Activity:</strong> when your account was created and when you last logged in.</li>
             <li><strong>Purchases:</strong> for each token purchase, the Stripe checkout reference, the tokens granted, the amount and currency. Your card details go directly to Stripe and we never see them.</li>
             <li><strong>Password resets:</strong> if you ask for a reset we create a single-use, time-limited (30 minutes) link and email it to you. Only a hash of the link's token is stored.</li>
@@ -2288,7 +2539,7 @@
         <p>We don't sell your data, and we don't use it for advertising.</p>
 
         <h3>5. The public leaderboard</h3>
-        <p>Your username, your ducks and your team are visible to anyone who opens the leaderboard, including people who aren't logged in. Your email address is never shown. Don't use a username that identifies you if you'd rather stay anonymous.</p>
+        <p>Your username, your ducks, your team, your score and your weekly egg count are visible to anyone who opens the leaderboards (the top 30 players of each), including people who aren't logged in. Your email address is never shown. Don't use a username that identifies you if you'd rather stay anonymous.</p>
 
         <h3>6. Who we share data with</h3>
         <ul>
@@ -2321,6 +2572,14 @@
        EGG OPENING ANIMATION CONTROLLER
        ============================================ */
 
+    // The hatch is "busy" from the moment the egg starts animating until the
+    // result is dismissed and the carousel returns. The eye toggle (which hides
+    // the carousel/animation panel) is disabled for that whole stretch.
+    function setHatchBusy(busy) {
+        const btn = document.getElementById('viewToggleBtn');
+        if (btn) btn.disabled = busy;
+    }
+
     class EggOpeningAnimation {
         constructor() {
             this.container = document.getElementById('eggAnimationContainer');
@@ -2341,6 +2600,7 @@
          *   each shown as its image sprite if imageUrl is set, otherwise its emoji
          */
         async start(eggColor, eggImageUrl, duckTypes) {
+            setHatchBusy(true);
             this.carouselArea.style.display = 'none';
             this.animationArea.style.display = 'block';
 
@@ -2422,6 +2682,7 @@
          * Reset animation and return to carousel
          */
         reset() {
+            setHatchBusy(false);
             this.animationArea.style.display = 'none';
             this.carouselArea.style.display = 'block';
             this.container.innerHTML = '';
@@ -2447,20 +2708,23 @@
 
     // To add a duck: add one entry here with a rarity and an egg name. No
     // other list needs to be touched — the egg it's obtainable from and its
-    // hatch odds both follow from these two fields.
+    // hatch odds both follow from these two fields, and its points come from its
+    // rarity (see RARITY_POINTS below). `description` is optional
+    // flavor text shown on the inspected card in the Collection; leave it out
+    // (or '') and the card simply shows no description.
     const allDucks = [
-        { name: 'Ruby', rarity: 'common', points: 10, emoji: '🦆', imageUrl: '', egg: 'Red Egg' },
-        { name: 'Scarlet', rarity: 'rare', points: 25, emoji: '🦆', imageUrl: '', egg: 'Red Egg' },
-        { name: 'Cardinal', rarity: 'rare', points: 50, emoji: '🦆', imageUrl: '', egg: 'Red Egg' },
-        { name: 'Aquamarine', rarity: 'rare', points: 30, emoji: '🦆', imageUrl: '', egg: 'Blue Egg' },
-        { name: 'Azure', rarity: 'rare', points: 60, emoji: '🦆', imageUrl: '', egg: 'Blue Egg' },
-        { name: 'Cerulean', rarity: 'epic', points: 100, emoji: '🦆', imageUrl: '', egg: 'Blue Egg' },
-        { name: 'Sunny', rarity: 'common', points: 15, emoji: '🦆', imageUrl: '', egg: 'Yellow Egg' },
-        { name: 'Golden', rarity: 'legendary', points: 250, emoji: '🦆', imageUrl: '', egg: 'Yellow Egg' },
-        { name: 'Lemon', rarity: 'rare', points: 55, emoji: '🦆', imageUrl: '', egg: 'Yellow Egg' },
-        { name: 'Forest', rarity: 'rare', points: 28, emoji: '🦆', imageUrl: '', egg: 'Green Egg' },
-        { name: 'Emerald', rarity: 'rare', points: 65, emoji: '🦆', imageUrl: '', egg: 'Green Egg' },
-        { name: 'Mint', rarity: 'epic', points: 120, emoji: '🦆', imageUrl: '', egg: 'Green Egg' },
+        { name: 'Ruby', rarity: 'common', emoji: '🦆', imageUrl: '', egg: 'Red Egg', description: 'A cheerful little duck who insists her feathers are actual rubies. Nobody has had the heart to check.' },
+        { name: 'Scarlet', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Red Egg', description: 'Blushes at the slightest compliment, which makes her feathers glow an even deeper red.' },
+        { name: 'Cardinal', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Red Egg', description: 'Struts around like he owns the pond. Technically, he might. He got there first.' },
+        { name: 'Aquamarine', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Blue Egg', description: 'Loves to paddle in the shallows and hum along to the ripples.' },
+        { name: 'Azure', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Blue Egg', description: 'Keeps her head in the clouds and her feet in the water. Perfectly balanced, as all things should be.' },
+        { name: 'Cerulean', rarity: 'epic', emoji: '🦆', imageUrl: '', egg: 'Blue Egg', description: 'Said to be born from a piece of the sky that fell into the pond one quiet evening.' },
+        { name: 'Sunny', rarity: 'common', emoji: '🦆', imageUrl: '', egg: 'Yellow Egg', description: 'Wakes up before the sun to make sure it shows up on time.' },
+        { name: 'Golden', rarity: 'legendary', emoji: '🦆', imageUrl: '', egg: 'Yellow Egg', description: 'A legend among the flock. They say a single quack from this duck can make the whole pond shimmer.' },
+        { name: 'Lemon', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Yellow Egg', description: 'A little sour on the outside, but secretly the sweetest duck on the farm.' },
+        { name: 'Forest', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Green Egg', description: 'Spends her days napping under the willow trees. The moss on her back is a badge of honor.' },
+        { name: 'Emerald', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Green Egg', description: 'Collects shiny pebbles and refuses to say where she hides them.' },
+        { name: 'Mint', rarity: 'epic', emoji: '🦆', imageUrl: '', egg: 'Green Egg', description: 'Cool as a cucumber and twice as fresh. Leaves a pleasant tingle wherever he waddles.' },
     ];
 
     // Relative weights, not required to sum to 100 — each rarity's actual
@@ -2473,6 +2737,26 @@
         legendary: 1,
         mythical: 0.1
     };
+
+    // Points a duck is worth, set purely by its rarity — every duck of a rarity
+    // is worth the same. Applied onto each allDucks entry as `points` right
+    // here, so everything that reads `type.points` (cards, hatch results, the
+    // leaderboard total) keeps working. Add a new rarity by adding a line here
+    // and in RARITY_WEIGHTS.
+    const RARITY_POINTS = {
+        common: 10,
+        rare: 30,
+        epic: 100,
+        legendary: 300,
+        mythical: 1000
+    };
+
+    allDucks.forEach(duck => {
+        if (!(duck.rarity in RARITY_POINTS)) {
+            console.error(`Duck "${duck.name}" has unknown rarity "${duck.rarity}" — no points assigned.`);
+        }
+        duck.points = RARITY_POINTS[duck.rarity] || 0;
+    });
 
     // Glow shown around the egg during the cracked stage, escalating with
     // rarity — colors match the existing rarity badges' own accent colors.
@@ -2612,11 +2896,6 @@
         selectedTeam = selectedTeam.filter(name => userDucks.some(d => d.type.name === name));
     }
 
-    function calculateTotalPoints(ducks) {
-        // Each unique duck type only counts once, regardless of how many copies are owned.
-        return ducks.reduce((sum, d) => sum + d.type.points, 0);
-    }
-
     function initializeUserDucks() {
         userDucks = [];
     }
@@ -2733,6 +3012,9 @@
         requestAnimationFrame(frame);
     }
 
+    // Display-side price of one egg. The server (server/routes/user.js, same
+    // constant name) is the source of truth: it rejects a hatch whose token
+    // amount isn't eggs × its own HATCH_COST. Keep both in sync manually.
     const HATCH_COST = 50;
     const MAX_TEAM_SIZE = 6;
 
@@ -2784,7 +3066,7 @@
 
         if (authToken) {
             try {
-                await spendTokens(totalCost);
+                await spendTokens(totalCost, count);
             } catch (e) {
                 hatchErrorEl.textContent = `Not enough tokens (need ${totalCost}, have ${currentUser.tokens})`;
                 return;
@@ -2872,10 +3154,82 @@
     const WANDER_IDLE_MS_MIN = 300;
     const WANDER_IDLE_MS_MAX = 900;
 
+    // What a duck says when clicked/tapped. Add your own lines here: each entry
+    // is { text, weight }, and weights are relative (they don't need to add up
+    // to 100) — a line's chance is its weight divided by the total of all of
+    // them, so { text: 'Quack', weight: 50 } next to { text: 'HONK', weight: 1 }
+    // makes HONK roughly 1 in 51.
+    const DUCK_SPEECH_OPTIONS = [
+        { text: 'Quack', weight: 50 },
+        { text: 'Quack quack', weight: 30 },
+        { text: 'Quack quack quack!', weight: 12 },
+        { text: 'Quack?', weight: 6 },
+        { text: '🦆', weight: 2 }
+    ];
+
+    const DUCK_CLICK_JUMP_MIN = 70;    // px, each jump is random between MIN and MAX
+    const DUCK_CLICK_JUMP_MAX = 120;   // (capped lower near the top edge)
+    const DUCK_CLICK_JUMP_MS = 1000;   // matches duckClickJump / duckClickSquash in CSS
+    const DUCK_SPEECH_MS = 1800;       // how long the duck stays put and the bubble shows
+
     const wanderingDucks = new Map(); // duck type name -> wander duck state
 
     function randomRange(min, max) {
         return min + Math.random() * (max - min);
+    }
+
+    function pickDuckSpeech() {
+        const total = DUCK_SPEECH_OPTIONS.reduce((sum, o) => sum + Math.max(0, o.weight), 0);
+        if (total <= 0) return DUCK_SPEECH_OPTIONS.length ? DUCK_SPEECH_OPTIONS[0].text : 'Quack';
+
+        let roll = Math.random() * total;
+        for (const option of DUCK_SPEECH_OPTIONS) {
+            roll -= Math.max(0, option.weight);
+            if (roll < 0) return option.text;
+        }
+        return DUCK_SPEECH_OPTIONS[DUCK_SPEECH_OPTIONS.length - 1].text;
+    }
+
+    // Clicked/tapped: the duck stops, jumps high, and says something. The stop
+    // reuses the idle state so the main loop resumes wandering on its own
+    // once DUCK_SPEECH_MS has passed.
+    function onWanderingDuckClicked(duck) {
+        if (duck.speaking) return;
+        duck.speaking = true;
+
+        stopWandering(duck);
+        duck.stateEndsAt = performance.now() + DUCK_SPEECH_MS;
+
+        // Less headroom near the top of the farm: shrink the jump so the duck
+        // and its bubble stay on screen instead of being clipped.
+        const jumpHeight = Math.min(randomRange(DUCK_CLICK_JUMP_MIN, DUCK_CLICK_JUMP_MAX), Math.max(20, duck.y - 50));
+        duck.jumpEl.style.setProperty('--jump-height', `${jumpHeight}px`);
+        duck.jumpEl.classList.remove('jumping');
+        duck.spriteEl.classList.remove('squashing');
+        void duck.jumpEl.offsetWidth; // restart the animations if they just ran
+        duck.jumpEl.classList.add('jumping');
+        duck.spriteEl.classList.add('squashing');
+        setTimeout(() => {
+            duck.jumpEl.classList.remove('jumping');
+            duck.spriteEl.classList.remove('squashing');
+        }, DUCK_CLICK_JUMP_MS);
+
+        const bubble = document.createElement('div');
+        bubble.className = 'duck-speech-bubble';
+        bubble.textContent = pickDuckSpeech();
+        duck.jumpEl.appendChild(bubble);
+
+        // Nudge sideways if the bubble would run off either edge of the farm.
+        const farmWidth = document.getElementById('farmBackground').clientWidth;
+        const half = bubble.offsetWidth / 2;
+        const center = duck.x + WANDER_DUCK_SIZE / 2;
+        const shift = Math.max(half + 8 - center, Math.min(0, farmWidth - 8 - half - center));
+        bubble.style.setProperty('--bubble-shift', `${shift}px`);
+
+        setTimeout(() => {
+            bubble.remove();
+            duck.speaking = false;
+        }, DUCK_SPEECH_MS);
     }
 
     function createWanderingDuck(container, duckType) {
@@ -2889,15 +3243,20 @@
         spriteEl.className = 'wander-duck-sprite';
         spriteEl.innerHTML = renderDuckDisplay(duckType, WANDER_DUCK_SIZE);
 
+        const jumpEl = document.createElement('div');
+        jumpEl.className = 'wander-duck-jump';
+
         flipEl.appendChild(spriteEl);
-        el.appendChild(flipEl);
+        jumpEl.appendChild(flipEl);
+        el.appendChild(jumpEl);
         container.appendChild(el);
 
         const maxX = Math.max(0, container.clientWidth - WANDER_DUCK_SIZE);
         const maxY = Math.max(0, container.clientHeight - WANDER_DUCK_SIZE);
 
         const duck = {
-            el, flipEl, spriteEl,
+            el, flipEl, spriteEl, jumpEl,
+            speaking: false,
             x: randomRange(0, maxX),
             y: randomRange(0, maxY),
             vx: 0,
@@ -2909,6 +3268,7 @@
         };
 
         el.style.transform = `translate(${duck.x}px, ${duck.y}px)`;
+        el.addEventListener('click', () => onWanderingDuckClicked(duck));
         return duck;
     }
 
@@ -3173,6 +3533,15 @@
         const rect = wrapper.getBoundingClientRect();
         bar.style.top = `${rect.bottom + 8}px`;
         bar.style.left = `${rect.left + rect.width / 2}px`;
+
+        // The bar is position:fixed, so once its card scrolls out of the
+        // collection panel's visible area it would float over the header or
+        // the page edge — hide it until the card scrolls back into view. Only
+        // the bar's top edge has to be inside the panel, so a card sitting right
+        // at the bottom of the viewport can still be acted on.
+        const panel = document.getElementById('collectionContent').getBoundingClientRect();
+        const visible = rect.bottom >= panel.top && rect.bottom + 8 <= panel.bottom;
+        bar.style.visibility = visible ? '' : 'hidden';
     }
 
     // Every duck in the system the user doesn't own yet, greyed out and
@@ -3217,6 +3586,9 @@
         let startX, startY, currentRotX = 0, currentRotY = 0;
 
         window.addEventListener('resize', positionOpenCardActionBar);
+        // The bar is fixed-position, so it has to be re-anchored under its
+        // card whenever the collection panel scrolls.
+        document.getElementById('collectionContent').addEventListener('scroll', positionOpenCardActionBar, { passive: true });
 
         document.addEventListener('mousedown', (e) => {
             const cardWrapper = e.target.closest('.card-wrapper');
@@ -3279,6 +3651,7 @@
             </div>
             <div class="card-large-name">${duck.type.name}</div>
             <div class="card-large-rarity rarity-${duck.type.rarity}">${duck.type.rarity.toUpperCase()}</div>
+            ${duck.type.description ? `<div class="card-large-description">${duck.type.description}</div>` : ''}
             <div class="card-large-stats">
                 <div class="card-large-stat">
                     <div class="card-large-stat-value">${duck.type.points}</div>
@@ -3340,9 +3713,10 @@
             .map(name => ducks.find(d => d.type.name === name))
             .filter(Boolean);
         return {
+            rank: raw.rank,
             username: raw.username,
+            score: raw.score,
             duckCount: ducks.length,
-            totalPoints: calculateTotalPoints(ducks),
             team
         };
     }
@@ -3362,35 +3736,114 @@
         openModal('playerTeamModal');
     }
 
-    async function renderLeaderboard() {
-        const list = document.getElementById('leaderboardList');
-        list.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>';
+    // Two boards, both served by the backend (top 30 plus the caller's own
+    // placement): all-time points (best-ever collection score) and eggs
+    // hatched this week (resets Monday 00:00 UTC).
+    const LEADERBOARD_BOARDS = {
+        points: {
+            path: '/leaderboard',
+            formatScore: n => `${n.toLocaleString()} pts`,
+            empty: 'No players yet — build a team to be the first on the board!',
+            unranked: 'Add a duck to your team to get on the board!'
+        },
+        weekly: {
+            path: '/leaderboard/weekly',
+            formatScore: n => `${n.toLocaleString()} 🥚`,
+            empty: 'No eggs hatched yet this week — be the first!',
+            unranked: 'Hatch an egg this week to get on the board!'
+        }
+    };
 
-        let entries;
+    let leaderboardBoard = 'points';
+    let leaderboardRequestId = 0; // drops a slow response that a newer tab switch has outdated
+
+    function formatTimeUntil(isoString) {
+        const ms = new Date(isoString) - Date.now();
+        if (!(ms > 0)) return 'any moment now';
+        const minutes = Math.floor(ms / 60000);
+        const days = Math.floor(minutes / 1440);
+        const hours = Math.floor((minutes % 1440) / 60);
+        if (days > 0) return `${days}d ${hours}h`;
+        if (hours > 0) return `${hours}h ${minutes % 60}m`;
+        return `${Math.max(1, minutes)}m`;
+    }
+
+    // "Your placement", pinned to the bottom of the leaderboard panel.
+    function renderLeaderboardSelfBar(board, data) {
+        const bar = document.getElementById('leaderboardSelfBar');
+        bar.classList.remove('hidden');
+
+        if (!data.me) {
+            bar.innerHTML = `
+                <span>Log in to see where you rank</span>
+                <button class="auth-switch-link" id="leaderboardLoginLink">Log In</button>
+            `;
+            document.getElementById('leaderboardLoginLink').addEventListener('click', () => showAuthModal('loginModal'));
+        } else if (data.me.rank === null) {
+            bar.innerHTML = `
+                <span class="leaderboard-self-rank">Unranked</span>
+                <span class="leaderboard-self-detail">${board.unranked}</span>
+            `;
+        } else {
+            bar.innerHTML = `
+                <div>
+                    <span class="leaderboard-self-rank">#${data.me.rank}</span>
+                    <span class="leaderboard-self-detail">of ${data.total.toLocaleString()} players · You</span>
+                </div>
+                <div class="leaderboard-points">${board.formatScore(data.me.score)}</div>
+            `;
+        }
+    }
+
+    async function renderLeaderboard() {
+        const board = LEADERBOARD_BOARDS[leaderboardBoard];
+        const requestId = ++leaderboardRequestId;
+
+        document.querySelectorAll('#leaderboardTabs .leaderboard-tab').forEach(tab => {
+            tab.classList.toggle('active', tab.dataset.board === leaderboardBoard);
+        });
+
+        const list = document.getElementById('leaderboardList');
+        const subtitle = document.getElementById('leaderboardSubtitle');
+        const selfBar = document.getElementById('leaderboardSelfBar');
+        list.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>';
+        subtitle.textContent = '';
+        selfBar.classList.add('hidden');
+
+        let data;
         try {
-            const res = await fetch(`${API_BASE}/leaderboard`);
+            const res = await fetch(`${API_BASE}${board.path}`, {
+                headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
+            });
             if (!res.ok) throw new Error('Failed to load leaderboard');
-            const data = await res.json();
-            entries = (data.entries || []).map(resolveLeaderboardEntry);
+            data = await res.json();
         } catch (e) {
+            if (requestId !== leaderboardRequestId) return;
             console.warn('Failed to load leaderboard:', e);
             list.innerHTML = '<div class="leaderboard-loading">Couldn\'t load the leaderboard. Try again later.</div>';
             return;
         }
+        if (requestId !== leaderboardRequestId) return;
 
-        entries.sort((a, b) => b.totalPoints - a.totalPoints);
+        const entries = (data.entries || []).map(resolveLeaderboardEntry);
+
+        subtitle.textContent = leaderboardBoard === 'weekly'
+            ? `Eggs hatched this week · resets in ${formatTimeUntil(data.resetsAt)}`
+            : 'Ranked by best-ever team score (each duck counts once)';
+
+        renderLeaderboardSelfBar(board, data);
 
         if (entries.length === 0) {
-            list.innerHTML = '<div class="leaderboard-loading">No players yet — be the first to hatch a duck!</div>';
+            list.innerHTML = `<div class="leaderboard-loading">${board.empty}</div>`;
             return;
         }
 
         list.innerHTML = entries.map((entry, idx) => {
             let rankClass = '';
-            let rankText = idx + 1;
-            if (idx === 0) { rankClass = 'gold'; rankText = '👑'; }
-            else if (idx === 1) { rankClass = 'silver'; rankText = '🥈'; }
-            else if (idx === 2) { rankClass = 'bronze'; rankText = '🥉'; }
+            let rankText = entry.rank;
+            if (entry.rank === 1) { rankClass = 'gold'; rankText = '👑'; }
+            else if (entry.rank === 2) { rankClass = 'silver'; rankText = '🥈'; }
+            else if (entry.rank === 3) { rankClass = 'bronze'; rankText = '🥉'; }
 
             const isSelf = !!(currentUser && currentUser.username === entry.username);
 
@@ -3401,7 +3854,7 @@
                         <div class="leaderboard-user-name">${entry.username}${isSelf ? ' (You)' : ''}</div>
                         <div class="leaderboard-user-meta">${entry.duckCount} ducks · ${entry.team.length}/${MAX_TEAM_SIZE} team</div>
                     </div>
-                    <div class="leaderboard-points">${entry.totalPoints}</div>
+                    <div class="leaderboard-points">${board.formatScore(entry.score)}</div>
                 </div>
             `;
         }).join('');
@@ -3418,11 +3871,15 @@
         document.querySelectorAll(`[data-tab="${tab}"]`).forEach(t => t.classList.add('active'));
 
         document.getElementById('hatchContent').classList.toggle('hidden', tab !== 'hatch');
+        document.getElementById('viewToggleBtn').classList.toggle('hidden', tab !== 'hatch');
         document.getElementById('collectionContent').classList.toggle('hidden', tab !== 'collection');
         document.getElementById('leaderboardContent').classList.toggle('hidden', tab !== 'leaderboard');
         document.getElementById('shopContent').classList.toggle('hidden', tab !== 'shop');
 
-        if (tab !== 'collection') selectedCardIndex = null;
+        if (tab !== 'collection') {
+            selectedCardIndex = null;
+            updateCardActionBar(); // hides the fixed-position bar so it doesn't linger on other tabs
+        }
         if (tab === 'collection') renderCollection();
         if (tab === 'leaderboard') renderLeaderboard();
         if (tab === 'shop') renderShop();
@@ -3677,6 +4134,7 @@
         }
         renderHatchEggs();
         if (currentTab === 'collection') renderCollection();
+        if (currentTab === 'leaderboard') renderLeaderboard();
         if (currentTab === 'shop') renderShop();
     }
 
@@ -3738,7 +4196,10 @@
         return res.json();
     }
 
-    async function spendTokens(amount) {
+    // `eggs` tells the server this spend is paying for a hatch of that many
+    // eggs, so it counts toward the weekly hatch leaderboard. The server
+    // rejects it unless amount === eggs * its own HATCH_COST.
+    async function spendTokens(amount, eggs) {
         if (!authToken) throw new Error('Not logged in');
 
         const res = await fetch(`${API_BASE}/user/tokens/spend`, {
@@ -3747,7 +4208,7 @@
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${authToken}`
             },
-            body: JSON.stringify({ amount })
+            body: JSON.stringify({ amount, eggs })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to spend tokens');
@@ -4004,6 +4465,7 @@
             syncWanderingDucks();
             renderHatchEggs();
             if (currentTab === 'collection') renderCollection();
+            if (currentTab === 'leaderboard') renderLeaderboard();
             if (currentTab === 'shop') renderShop();
         } catch (e) {
             console.warn('Failed to sync game data:', e);
@@ -4251,6 +4713,12 @@
 
     document.getElementById('collectionClose').addEventListener('click', () => switchTab('hatch'));
     document.getElementById('leaderboardClose').addEventListener('click', () => switchTab('hatch'));
+    document.getElementById('leaderboardTabs').addEventListener('click', (e) => {
+        const tab = e.target.closest('.leaderboard-tab');
+        if (!tab || tab.dataset.board === leaderboardBoard) return;
+        leaderboardBoard = tab.dataset.board;
+        renderLeaderboard();
+    });
     document.getElementById('shopClose').addEventListener('click', () => switchTab('hatch'));
 
     document.getElementById('collectionSort').addEventListener('change', (e) => {
@@ -4302,6 +4770,15 @@
     });
 
     document.getElementById('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
+
+    // Eye toggle: hide/show the egg carousel panel to watch the ducks.
+    document.getElementById('viewToggleBtn').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        const hide = btn.getAttribute('aria-pressed') !== 'true';
+        document.getElementById('hatchContent').classList.toggle('collapsed', hide);
+        btn.setAttribute('aria-pressed', String(hide));
+        btn.setAttribute('aria-label', hide ? 'Show egg carousel' : 'Hide egg carousel');
+    });
     document.getElementById('settingsClose').addEventListener('click', () => closeModal('settingsModal'));
     document.getElementById('settingsDone').addEventListener('click', () => closeModal('settingsModal'));
 
@@ -4321,8 +4798,8 @@
         loadGame();
         loadAnonTokens();
         loadPityCounters();
-        document.getElementById('hatchBtn').textContent = `Hatch Egg — ${HATCH_COST} 🪙`;
-        document.getElementById('hatch3Btn').textContent = `Hatch 3 Eggs — ${HATCH_COST * 3} 🪙`;
+        document.getElementById('hatchBtn').textContent = `Hatch ${HATCH_COST} 🪙`;
+        document.getElementById('hatch3Btn').textContent = `Hatch x3 ${HATCH_COST * 3} 🪙`;
         renderHatchEggs();
         renderAuthArea();
         initCollectionInteractions();

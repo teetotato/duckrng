@@ -38,4 +38,21 @@ async function requireAuth(req, res, next) {
     }
 }
 
-module.exports = { requireAuth };
+// For public endpoints that can personalize their response when the caller
+// happens to be logged in (e.g. "your rank" on the leaderboards). Never
+// rejects: a missing, invalid or expired token just means "anonymous". Only
+// the signature is checked (no DB lookup) since it can't grant anything —
+// it just picks whose own rank gets included.
+function getOptionalUserId(req) {
+    const header = req.headers.authorization;
+    const token = header && header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return null;
+
+    try {
+        return jwt.verify(token, process.env.JWT_SECRET).userId || null;
+    } catch (err) {
+        return null;
+    }
+}
+
+module.exports = { requireAuth, getOptionalUserId };

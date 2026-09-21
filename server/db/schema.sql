@@ -69,3 +69,30 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMP;
 -- Whether Stripe Checkout recorded the buyer accepting the Terms (incl. the
 -- loss of the right to cancel digital content) before paying.
 ALTER TABLE stripe_purchases ADD COLUMN IF NOT EXISTS terms_accepted BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Leaderboards. high_points is a player's all-time best team score — the
+-- points of the ducks on their saved team, computed server-side on every save
+-- from config/ducks.js; it only ever goes up. high_points_at is when it last
+-- increased — the tiebreak, so whoever reached a score first ranks higher.
+ALTER TABLE game_data ADD COLUMN IF NOT EXISTS high_points INT NOT NULL DEFAULT 0;
+ALTER TABLE game_data ADD COLUMN IF NOT EXISTS high_points_at TIMESTAMP DEFAULT NOW();
+CREATE INDEX IF NOT EXISTS game_data_high_points_idx ON game_data (high_points DESC);
+
+-- Eggs hatched per player per week (week_start = that week's Monday, UTC),
+-- incremented atomically with the token spend that pays for the hatch.
+-- updated_at is the tiebreak: whoever reached a count first ranks higher.
+CREATE TABLE IF NOT EXISTS weekly_hatches (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  week_start DATE NOT NULL,
+  eggs INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT NOW(),
+  PRIMARY KEY (user_id, week_start)
+);
+
+CREATE INDEX IF NOT EXISTS weekly_hatches_week_eggs_idx ON weekly_hatches (week_start, eggs DESC);
+
+-- Names of one-time data migrations already applied by db/init.js.
+CREATE TABLE IF NOT EXISTS data_migrations (
+  name VARCHAR(100) PRIMARY KEY,
+  applied_at TIMESTAMP DEFAULT NOW()
+);
