@@ -40,3 +40,18 @@ CREATE TABLE IF NOT EXISTS password_resets (
 
 CREATE INDEX IF NOT EXISTS password_resets_user_id_idx ON password_resets (user_id);
 CREATE INDEX IF NOT EXISTS password_resets_token_hash_idx ON password_resets (token_hash);
+
+-- One row per completed Stripe Checkout session. The UNIQUE constraint on
+-- stripe_session_id is what makes crediting tokens idempotent against
+-- Stripe's at-least-once webhook delivery (see routes/stripe.js).
+CREATE TABLE IF NOT EXISTS stripe_purchases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  stripe_session_id VARCHAR(255) UNIQUE NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tokens_granted INT NOT NULL,
+  amount_cents INT NOT NULL,
+  currency VARCHAR(10) NOT NULL,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS stripe_purchases_user_id_idx ON stripe_purchases (user_id);

@@ -1412,6 +1412,65 @@
             margin-top: 20px;
         }
 
+        .shop-packages {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 20px;
+            padding: 20px 0;
+        }
+
+        .shop-package {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 28px 16px;
+            text-align: center;
+            box-shadow: 0 4px 12px var(--shadow-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .shop-package-tokens {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+
+        .shop-package-bonus {
+            font-size: 12px;
+            font-weight: 600;
+            color: #22c55e;
+        }
+
+        .shop-package-price {
+            font-size: 15px;
+            color: var(--muted-color);
+            margin: 8px 0 12px;
+        }
+
+        .shop-package-buy-btn {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--accent-bg);
+            color: var(--accent-text);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .shop-package-buy-btn:hover:not(:disabled) {
+            background-color: var(--accent-bg-hover);
+        }
+
+        .shop-package-buy-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
         .auth-modal-content {
             text-align: left;
             width: 340px;
@@ -2916,11 +2975,32 @@
         }
     }
 
+    // Display-only copy of the shop's pricing — server/routes/stripe.js (same
+    // ids and token counts) is the source of truth and actually validates the
+    // charge. Keep both in sync manually; there's no shared module between
+    // the frontend and backend.
+    const TOKEN_PACKAGES = {
+        small: { tokens: 300, priceGBP: 0.99 },
+        medium: { tokens: 1750, priceGBP: 4.99 },
+        large: { tokens: 4500, priceGBP: 9.99 },
+        mega: { tokens: 11500, priceGBP: 18.99 }
+    };
+
+    // Set by checkForPurchaseRedirect() when Stripe Checkout sends the player
+    // back here; shown once by the next renderShop() call, then cleared.
+    let pendingPurchaseMessage = null;
+
     function renderShop() {
         const body = document.getElementById('shopBody');
 
+        const messageHtml = pendingPurchaseMessage
+            ? `<div class="${pendingPurchaseMessage.type === 'success' ? 'auth-success' : 'auth-error'}" style="text-align: center; margin-bottom: 16px;">${pendingPurchaseMessage.text}</div>`
+            : '';
+        pendingPurchaseMessage = null;
+
         if (!currentUser) {
             body.innerHTML = `
+                ${messageHtml}
                 <div class="shop-locked">
                     <div>Create an account to access the shop!</div>
                     <div class="shop-locked-bonus">🎉 +1000 tokens when you sign up</div>
@@ -2935,11 +3015,91 @@
             return;
         }
 
+        const baseRate = TOKEN_PACKAGES.small.tokens / TOKEN_PACKAGES.small.priceGBP;
+
         body.innerHTML = `
-            <div class="shop-locked">
-                <div>The shop is coming soon!</div>
+            ${messageHtml}
+            <div class="shop-packages">
+                ${Object.entries(TOKEN_PACKAGES).map(([id, pkg]) => {
+                    const bonusPct = Math.round((pkg.tokens / pkg.priceGBP / baseRate - 1) * 100);
+                    return `
+                        <div class="shop-package">
+                            <div class="shop-package-tokens">🪙 ${pkg.tokens.toLocaleString()}</div>
+                            ${bonusPct > 0 ? `<div class="shop-package-bonus">+${bonusPct}% bonus</div>` : ''}
+                            <div class="shop-package-price">£${pkg.priceGBP.toFixed(2)}</div>
+                            <button class="shop-package-buy-btn" data-package-id="${id}">Buy</button>
+                        </div>
+                    `;
+                }).join('')}
             </div>
+            <div class="auth-error" id="shopPurchaseError" style="text-align: center;"></div>
         `;
+
+        body.querySelectorAll('.shop-package-buy-btn').forEach(btn => {
+            btn.addEventListener('click', () => startCheckout(btn.dataset.packageId, btn));
+        });
+    }
+
+    async function startCheckout(packageId, btn) {
+        const errorEl = document.getElementById('shopPurchaseError');
+        errorEl.textContent = '';
+        btn.disabled = true;
+        const originalLabel = btn.textContent;
+        btn.textContent = 'Redirecting…';
+
+        try {
+            const res = await fetch(`${API_BASE}/stripe/checkout`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${authToken}`
+                },
+                body: JSON.stringify({ packageId })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to start checkout');
+            window.location.href = data.url;
+        } catch (e) {
+            errorEl.textContent = e.message;
+            btn.disabled = false;
+            btn.textContent = originalLabel;
+        }
+    }
+
+    // Stripe redirects back to this same page after Checkout, with
+    // ?purchase=success or ?purchase=cancelled — no session/order id needed
+    // here since the webhook (server-side) is what actually credits tokens.
+    function checkForPurchaseRedirect() {
+        const params = new URLSearchParams(window.location.search);
+        const purchase = params.get('purchase');
+        if (!purchase) return;
+
+        params.delete('purchase');
+        const newSearch = params.toString();
+        const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl);
+
+        pendingPurchaseMessage = purchase === 'success'
+            ? { type: 'success', text: '🎉 Purchase complete! Your tokens will appear shortly.' }
+            : { type: 'cancelled', text: 'Checkout was cancelled — you were not charged.' };
+
+        switchTab('shop');
+
+        // The webhook that actually credits tokens can land slightly after
+        // Stripe's own redirect back here, so re-fetch the balance once more
+        // a couple seconds later as a best-effort catch-up.
+        if (purchase === 'success') {
+            setTimeout(async () => {
+                if (!authToken) return;
+                try {
+                    currentUser = await fetchProfile(authToken);
+                    renderAuthArea();
+                    if (currentTab === 'shop') renderShop();
+                } catch (e) {
+                    console.warn('Failed to refresh profile after purchase:', e);
+                }
+            }, 2500);
+        }
     }
 
     async function fetchGameData() {
@@ -3233,16 +3393,23 @@
     });
 
     // Initialize
-    loadSettings();
-    loadGame();
-    loadAnonTokens();
-    document.getElementById('hatchBtn').textContent = `Hatch Egg — ${HATCH_COST} 🪙`;
-    renderHatchEggs();
-    renderAuthArea();
-    initCollectionInteractions();
-    loadAuth();
-    checkForPasswordResetLink();
-    setInterval(spawnDuck, 3000);
+    async function initializeApp() {
+        loadSettings();
+        loadGame();
+        loadAnonTokens();
+        document.getElementById('hatchBtn').textContent = `Hatch Egg — ${HATCH_COST} 🪙`;
+        renderHatchEggs();
+        renderAuthArea();
+        initCollectionInteractions();
+        // Awaited so currentUser is settled before checkForPurchaseRedirect()
+        // (which may switch to the Shop tab and render off of it) runs.
+        await loadAuth();
+        checkForPasswordResetLink();
+        checkForPurchaseRedirect();
+        setInterval(spawnDuck, 3000);
+    }
+
+    initializeApp();
 </script>
 
 </body>

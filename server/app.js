@@ -7,6 +7,7 @@ const logger = require('./utils/logger');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/user');
 const leaderboardRoutes = require('./routes/leaderboard');
+const { router: stripeRoutes, handleWebhook } = require('./routes/stripe');
 
 const app = express();
 
@@ -39,6 +40,13 @@ app.use(cors({
         return callback(new Error('Not allowed by CORS'));
     }
 }));
+
+// Stripe's webhook signature check needs the exact raw request bytes, so this
+// must be registered with express.raw() before the express.json() below —
+// once the body has passed through express.json() there's no getting the
+// original bytes back.
+app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), handleWebhook);
+
 app.use(express.json());
 if (process.env.NODE_ENV !== 'test') {
     app.use(morgan('combined', { stream: logger.stream }));
@@ -49,6 +57,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/stripe', stripeRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
