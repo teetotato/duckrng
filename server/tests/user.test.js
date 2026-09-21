@@ -114,11 +114,11 @@ describe('POST /api/user/daily-reward/claim', () => {
 });
 
 describe('PUT /api/user/game-data', () => {
-    it('rejects a selectedTeam larger than 5 without saving', async () => {
+    it('rejects a selectedTeam larger than 6 without saving', async () => {
         mockAuthOk();
         const res = await request(app).put('/api/user/game-data')
             .set('Authorization', authHeader())
-            .send({ userDucks: [], currentEggIndex: 0, selectedTeam: ['a', 'b', 'c', 'd', 'e', 'f'] });
+            .send({ userDucks: [], currentEggIndex: 0, selectedTeam: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] });
         expect(res.status).toBe(400);
         expect(pool.query).toHaveBeenCalledTimes(1); // only the requireAuth lookup
     });

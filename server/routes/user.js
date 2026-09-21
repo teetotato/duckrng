@@ -143,8 +143,8 @@ router.put('/game-data', requireAuth, async (req, res) => {
             error: 'userDucks (array), currentEggIndex (number), and selectedTeam (array) are required'
         });
     }
-    if (selectedTeam.length > 5) {
-        return res.status(400).json({ error: 'selectedTeam cannot have more than 5 members' });
+    if (selectedTeam.length > 6) {
+        return res.status(400).json({ error: 'selectedTeam cannot have more than 6 members' });
     }
 
     try {
