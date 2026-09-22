@@ -27,6 +27,10 @@ ALTER TABLE game_data ADD COLUMN IF NOT EXISTS epic_pity_count INT NOT NULL DEFA
 ALTER TABLE game_data ADD COLUMN IF NOT EXISTS legendary_pity_count INT NOT NULL DEFAULT 0;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens INT NOT NULL DEFAULT 1000;
+-- Duck Coins: a separate currency from tokens, earned per duck hatched based
+-- on its rarity (see DUCK_COIN_VALUES in config/ducks.js and
+-- duck_game_enhanced.html). Nothing spends them yet.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS duck_coins INT NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_streak INT NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily_claim DATE;
 -- Bumped whenever the password changes, so JWTs issued before a reset stop

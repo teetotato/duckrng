@@ -628,6 +628,12 @@
             justify-content: center;
             gap: 8px;
             margin-bottom: 24px;
+            /* .egg sprites below are deliberately allowed to overflow their
+               box (see .egg's comment) and can spill upward into this row.
+               Stack this row above them so a big sprite never covers or
+               eats clicks meant for the ⓘ button. */
+            position: relative;
+            z-index: 5;
         }
 
         .egg-name-row .egg-name {
@@ -870,6 +876,12 @@
                 grid-template-columns: repeat(2, 1fr);
             }
 
+            /* Leaderboard team showcase: 2 columns (up to 3 rows) instead
+               of desktop's 3 (up to 2 rows) — see #playerTeamCards above. */
+            #playerTeamCards {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
             .header .nav-tabs {
                 display: none;
             }
@@ -918,6 +930,16 @@
                 font-size: 13px;
             }
 
+            /* The header was already fixed once for overflowing at phone
+               width with just the token badge (see the .header comment
+               above) — a second badge would reopen that. Hide it here
+               rather than squeeze it in; there's no dedicated place to
+               spend/view Duck Coins yet anyway, so losing it from the
+               header on mobile isn't losing real functionality today. */
+            .duck-coin-badge {
+                display: none;
+            }
+
             .settings-btn {
                 width: 38px;
                 height: 38px;
@@ -933,6 +955,45 @@
 
             .wander-duck-sprite {
                 font-size: 62px;
+            }
+
+            /* Egg carousel + hatch buttons at ~75-80% of desktop size, plus
+               tighter gaps/margins, so the whole hatch panel fits comfortably
+               at phone width instead of just scaling down with everything else. */
+            .egg-carousel {
+                gap: 16px;
+                margin-bottom: 28px;
+            }
+
+            .eggs-display {
+                gap: 20px;
+                min-height: 160px;
+            }
+
+            .egg {
+                width: 70px;
+                height: 95px;
+            }
+
+            .egg.active {
+                width: 95px;
+                height: 125px;
+            }
+
+            .arrow-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 20px;
+            }
+
+            .hatch-buttons {
+                gap: 8px;
+            }
+
+            .hatch-button {
+                padding: 12px 24px;
+                font-size: 14px;
+                margin-bottom: 22px;
             }
         }
 
@@ -964,14 +1025,6 @@
         .card:hover {
             box-shadow: 0 8px 20px var(--shadow-color-strong);
             transform: translateY(-4px);
-        }
-
-        .card.in-team {
-            box-shadow: 0 0 0 3px #8b5cf6, 0 4px 12px var(--shadow-color);
-        }
-
-        .card.in-team:hover {
-            box-shadow: 0 0 0 3px #8b5cf6, 0 8px 20px var(--shadow-color-strong);
         }
 
         /* Undiscovered ducks: same card layout as the collection, greyed out and
@@ -1190,6 +1243,187 @@
             font-size: 12px;
             color: var(--muted-color);
             margin-top: 8px;
+        }
+
+        /* Two independent card decoration systems, deliberately kept on
+           different CSS properties so both can be true of the same card at
+           once without either silently overwriting the other — or the
+           box-shadow the base .card's own :hover lift already uses:
+             - RARITY -> a glowing border (border + filter: drop-shadow,
+               pulsing). Legendary/mythical only.
+             - OWNERSHIP COUNT -> a holographic foil sheen (background-image
+               sparkle + diagonal gradient, sweeping). 5/10/20+ copies of a
+               duck, independent of its rarity — see getOwnershipFoilClass().
+           A duck can carry both at once (a legendary you own 20 of gets the
+           gold glow border AND the diamond foil sheen), which is exactly
+           why they're split across border/filter vs background-image in the
+           first place. */
+
+        /* Rarity border glow: legendary gold, mythical its own red-and-black
+           (matching the crimson already used for mythical elsewhere —
+           RARITY_GLOW, the rarity badge — rather than just "brighter gold").
+           :has() keys off the rarity badge already rendered inside the
+           card, so no render-function changes were needed for this half.
+           :not(.undiscovered-card) on the .card half specifically: an
+           undiscovered legendary/mythical still renders its real rarity
+           badge (greyed out via .undiscovered-card's own filter:
+           grayscale(1)), which these rules would otherwise match too — and
+           since a CSS animation's keyframes fully replace whatever else set
+           `filter` on the same element (not additive), the glow's
+           drop-shadow would silently wipe out the grayscale instead of
+           combining with it, undoing the "still a mystery" treatment for a
+           duck the player doesn't even own yet. No .card-large equivalent
+           needed: the inspection modal only ever shows a duck you own. */
+        .card:has(.card-rarity.rarity-legendary):not(.undiscovered-card),
+        .card-large:has(.card-large-rarity.rarity-legendary) {
+            border: 3px solid #e8b923;
+            animation: legendaryBorderGlow 2.5s ease-in-out infinite;
+        }
+
+        @keyframes legendaryBorderGlow {
+            0%, 100% { filter: drop-shadow(0 0 7px rgba(232, 185, 35, 0.5)); }
+            50% { filter: drop-shadow(0 0 13px rgba(255, 217, 102, 0.85)); }
+        }
+
+        .card:has(.card-rarity.rarity-mythical):not(.undiscovered-card),
+        .card-large:has(.card-large-rarity.rarity-mythical) {
+            border: 3px solid #8b0000;
+            animation: mythicalBorderGlow 2.2s ease-in-out infinite;
+        }
+
+        @keyframes mythicalBorderGlow {
+            0%, 100% {
+                border-color: #8b0000;
+                filter: drop-shadow(0 0 7px rgba(139, 0, 0, 0.55));
+            }
+            50% {
+                border-color: #181414;
+                filter: drop-shadow(0 0 13px rgba(224, 38, 60, 0.85));
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .card:has(.card-rarity.rarity-legendary):not(.undiscovered-card),
+            .card-large:has(.card-large-rarity.rarity-legendary) {
+                animation: none;
+                filter: drop-shadow(0 0 9px rgba(232, 185, 35, 0.65));
+            }
+
+            .card:has(.card-rarity.rarity-mythical):not(.undiscovered-card),
+            .card-large:has(.card-large-rarity.rarity-mythical) {
+                animation: none;
+                filter: drop-shadow(0 0 9px rgba(139, 0, 0, 0.65));
+            }
+        }
+
+        /* Ownership foil tiers: 5+ copies of a duck silver, 10+ gold, 20+
+           diamond (getOwnershipFoilClass() picks one class, top threshold
+           down). Styled after real holographic trading cards — a
+           sparkle/glitter grain layered over a diagonal sheen, both baked
+           into the card's own background (background-image over the
+           existing background-color) rather than a layer painted over the
+           top of everything, so the duck art and text — which paint above
+           an element's own background regardless — stay fully legible; the
+           shimmer only shows through the plain card surface around them.
+           Idles through a slow auto-sweep (holoSweep) when untouched, like
+           a card under ambient light — but while it's actually being tilted
+           (dragged in the Collection grid, hovered in the inspection modal
+           — see initCollectionInteractions()/inspectCard()), JS takes over
+           background-position directly via updateHoloTilt() to track the
+           tilt angle instead, the way light actually catches real foil as
+           you turn the card. The .holo-tilting class (added for that
+           duration) pauses whatever animation is currently running on the
+           card — the sweep here, or a rarity glow above — so neither fights
+           that per-frame update.
+           Plain alpha compositing on purpose, no background-blend-mode:
+           --card-bg is a near-white flat color in light theme, and
+           color-dodge divides the backdrop by (1 - blendColor) — against a
+           backdrop that's already near 1, that clamps straight to white for
+           almost any blend color, washing everything out to invisible long
+           before its own low alpha even matters. Plain alpha shows the same
+           translucent hue regardless of how light or dark --card-bg is. */
+        .card.card-foil-silver,
+        .card-large.card-foil-silver {
+            background-image:
+                radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 60%),
+                repeating-linear-gradient(
+                    115deg,
+                    rgba(205, 208, 215, 0.28) 0%,
+                    rgba(242, 244, 248, 0.28) 14%,
+                    rgba(180, 184, 195, 0.28) 28%,
+                    rgba(242, 244, 248, 0.28) 42%,
+                    rgba(205, 208, 215, 0.28) 56%,
+                    rgba(242, 244, 248, 0.28) 60%
+                );
+            background-size: 16px 16px, 300% 300%;
+            background-position: 50% 50%, 50% 50%;
+            animation: holoSweep 6s ease-in-out infinite;
+        }
+
+        /* Gold foil, richer/denser than silver. */
+        .card.card-foil-gold,
+        .card-large.card-foil-gold {
+            background-image:
+                radial-gradient(circle, rgba(255, 246, 214, 0.6) 0%, rgba(255, 246, 214, 0) 60%),
+                repeating-linear-gradient(
+                    115deg,
+                    rgba(255, 208, 92, 0.34) 0%,
+                    rgba(255, 236, 176, 0.34) 14%,
+                    rgba(255, 186, 60, 0.34) 28%,
+                    rgba(255, 236, 176, 0.34) 42%,
+                    rgba(255, 208, 92, 0.34) 56%,
+                    rgba(255, 236, 176, 0.34) 60%
+                );
+            background-size: 14px 14px, 300% 300%;
+            animation: holoSweep 5s ease-in-out infinite;
+        }
+
+        /* Diamond: the full rainbow spectrum (a diamond refracts every
+           color, unlike the gold/silver metal tones below it), densest
+           sparkle grain, fastest sweep — the clear top tier. */
+        .card.card-foil-diamond,
+        .card-large.card-foil-diamond {
+            background-image:
+                radial-gradient(circle, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 60%),
+                repeating-linear-gradient(
+                    115deg,
+                    rgba(255, 94, 168, 0.32) 0%,
+                    rgba(255, 212, 94, 0.32) 10%,
+                    rgba(94, 255, 158, 0.32) 20%,
+                    rgba(94, 200, 255, 0.32) 30%,
+                    rgba(182, 94, 255, 0.32) 40%,
+                    rgba(255, 94, 168, 0.32) 50%
+                );
+            background-size: 11px 11px, 300% 300%;
+            animation: holoSweep 3.2s ease-in-out infinite;
+        }
+
+        /* A gentle 5-point drift around center rather than a full 0-100%
+           traverse — enough to read as "alive" at rest without being the
+           main event; the real sweep is the tilt-driven one (see
+           updateHoloTilt() above), this is just idle ambient shimmer. */
+        @keyframes holoSweep {
+            0%, 100% { background-position: 47.5% 47.5%, 47.5% 47.5%; }
+            50% { background-position: 52.5% 52.5%, 52.5% 52.5%; }
+        }
+
+        /* Set by updateHoloTilt()'s callers for as long as a card is
+           actively being dragged/hovered — see the big comment above. */
+        .card.holo-tilting,
+        .card-large.holo-tilting {
+            animation-play-state: paused;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .card.card-foil-silver,
+            .card-large.card-foil-silver,
+            .card.card-foil-gold,
+            .card-large.card-foil-gold,
+            .card.card-foil-diamond,
+            .card-large.card-foil-diamond {
+                animation: none;
+                background-position: 50% 50%, 50% 50%;
+            }
         }
 
         /* Card Inspection Modal */
@@ -1549,6 +1783,69 @@
             gap: 16px;
         }
 
+        /* The leaderboard's "view a player's team" grid specifically: a
+           fixed shape for the (up to) 6-slot team rather than the general
+           auto-fit layout above, which stays as-is for the egg-info modal's
+           much longer, variable-length duck lists — that one also uses
+           .player-team-cards, sharing the component, but shouldn't be
+           forced into a fixed column count. 3 columns (up to 2 rows for a
+           full team) on desktop; the max-width: 767px override below drops
+           it to 2 columns (up to 3 rows) on mobile.
+           Also visibly more compact than a Collection card: at full
+           Collection sizing, 6 of them (2 full rows) plus the panel's own
+           chrome routinely exceeded .player-team-panel's 80vh cap, forcing
+           a scroll just to see the whole team. Scoped to #playerTeamCards
+           so the Collection grid's own .card is untouched. */
+        #playerTeamCards {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        #playerTeamCards .card {
+            /* Collection cards use a fixed 4:5 aspect ratio sized for their
+               full content (bigger art + the ×N line this view drops) — it
+               would otherwise hold this shorter content inside a box as
+               tall as a full Collection card, defeating the point of
+               compacting anything. auto lets the box actually shrink to
+               its (now much shorter) content instead. */
+            aspect-ratio: auto;
+            padding: 10px;
+        }
+
+        #playerTeamCards .card-emoji {
+            font-size: 52px;
+            min-height: 52px;
+            margin-bottom: 4px;
+        }
+
+        #playerTeamCards .card-name {
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        #playerTeamCards .card-rarity {
+            font-size: 11px;
+            padding: 3px 8px;
+            margin-bottom: 4px;
+        }
+
+        #playerTeamCards .card-points {
+            font-size: 12px;
+        }
+
+        /* This modal's own panel/title only — the egg-info modal shares
+           both .player-team-panel and .player-team-title but has real
+           reason to be roomier (its own duck lists are much longer and
+           already scroll by design), so it keeps the general sizing above. */
+        #playerTeamModal .player-team-panel {
+            padding: 24px;
+        }
+
+        #playerTeamTitle {
+            font-size: 20px;
+            margin-bottom: 16px;
+        }
+
         .player-team-empty {
             text-align: center;
             color: var(--muted-color);
@@ -1642,6 +1939,13 @@
             font-size: 16px;
             color: var(--text-color);
             font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .modal-duck-coins {
+            font-size: 14px;
+            color: var(--muted-color);
+            font-weight: 600;
             margin-bottom: 24px;
         }
 
@@ -1675,6 +1979,13 @@
             color: var(--text-color);
             margin-bottom: 6px;
             font-size: 14px;
+        }
+
+        .hatch-result-duck-coins {
+            font-size: 12px;
+            color: var(--muted-color);
+            font-weight: 600;
+            margin-top: 4px;
         }
 
         .modal-buttons {
@@ -1857,6 +2168,17 @@
 
         .token-badge:hover {
             background-color: var(--hover-bg-strong);
+        }
+
+        /* Duck Coins are display-only for now (nothing to spend them on
+           yet), so this reuses .token-badge's look but drops the
+           clickable affordance — no pointer cursor, no hover-darken. */
+        .duck-coin-badge {
+            cursor: default;
+        }
+
+        .duck-coin-badge:hover {
+            background-color: var(--hover-bg);
         }
 
         .daily-reward-btn {
@@ -2412,6 +2734,7 @@
             <div class="modal-duck-name" id="modalDuckName"></div>
             <div class="modal-rarity-badge" id="modalRarity"></div>
             <div class="modal-points" id="modalPoints"></div>
+            <div class="modal-duck-coins" id="modalDuckCoins"></div>
         </div>
         <div id="hatchBatchResults" class="hatch-batch-results hidden"></div>
         <div class="modal-buttons">
@@ -2945,6 +3268,18 @@
     // comparing rarities against a pity threshold below.
     const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythical'];
 
+    // Ownership foil tiers (see the .card-foil-* CSS above): checked top
+    // threshold down since they're cumulative (20 copies clears 10 and 5
+    // too). '' for under 5 leaves a card's background untouched. Independent
+    // of rarity — this is purely about how many copies of one duck you own
+    // (rarity drives the separate glowing-border system instead).
+    function getOwnershipFoilClass(count) {
+        if (count >= 20) return 'card-foil-diamond';
+        if (count >= 10) return 'card-foil-gold';
+        if (count >= 5) return 'card-foil-silver';
+        return '';
+    }
+
     // Pity: after this many hatches in a row without landing that rarity (or
     // better), the next hatch is guaranteed to be at least that rarity —
     // provided the currently selected egg actually has a duck of that
@@ -3155,7 +3490,7 @@
         const emoji = renderDuckDisplay(type, 100);
         if (owned) {
             return `
-                <div class="card">
+                <div class="card ${getOwnershipFoilClass(count)}">
                     <div class="card-emoji">${emoji}</div>
                     <div class="card-name">${type.name}</div>
                     <div class="card-rarity rarity-${type.rarity}">${rarityLabel}</div>
@@ -3298,6 +3633,23 @@
     const HATCH_COST = 50;
     const MAX_TEAM_SIZE = 6;
 
+    // Duck Coins: a separate currency from tokens, earned (never spent) per
+    // duck hatched based on its rarity. server/config/ducks.js has the
+    // matching DUCK_COIN_VALUES and enforces the same bounds server-side —
+    // keep both in sync manually. Nothing spends Duck Coins yet; this is
+    // just the earn side of the system.
+    const DUCK_COIN_VALUES = {
+        common: 1,
+        rare: 2,
+        epic: 4,
+        legendary: 10,
+        mythical: 25
+    };
+
+    function duckCoinsForRarity(rarity) {
+        return DUCK_COIN_VALUES[rarity] || 0;
+    }
+
     // Plays the egg-opening animation, shows the result modal, and adds the
     // duck(s) to the collection. duckTypes is one-or-more ducks that all
     // hatch together — a single hatch passes one, "Hatch 3" passes three.
@@ -3370,7 +3722,44 @@
         for (let i = 0; i < count; i++) {
             duckTypes.push(pickDuckFromEgg(selectedEgg.name));
         }
+
+        const duckCoinsEarned = duckTypes.reduce((sum, d) => sum + duckCoinsForRarity(d.rarity), 0);
+        awardDuckCoins(duckCoinsEarned, count);
+
         grantDucks(duckTypes, selectedEgg.name, selectedEgg.color, selectedEgg.imageUrl, selectedEgg.crackedImageUrl);
+    }
+
+    // Credits Duck Coins for a hatch whose tokens were already spent above.
+    // Not awaited by createDuck(): it doesn't block the egg-opening animation
+    // or the hatch itself, and a failed award shouldn't undo a hatch that
+    // already succeeded (tokens spent, duck granted) — so failures here are
+    // logged, not surfaced as a hatch error.
+    async function awardDuckCoins(amount, eggs) {
+        if (amount <= 0) return;
+
+        if (authToken) {
+            try {
+                const res = await fetch(`${API_BASE}/user/duck-coins/award`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({ amount, eggs })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to award Duck Coins');
+
+                currentUser.duckCoins = data.duckCoins;
+                renderAuthArea();
+            } catch (e) {
+                console.warn('Failed to award Duck Coins:', e);
+            }
+        } else {
+            anonDuckCoins += amount;
+            saveAnonDuckCoins();
+            renderAuthArea();
+        }
     }
 
     // Small result card used only inside the batch-hatch results view
@@ -3382,6 +3771,7 @@
                 <div class="hatch-result-name">${duckType.name}</div>
                 <div class="card-rarity rarity-${duckType.rarity}">${duckType.rarity.toUpperCase()}</div>
                 <div class="card-points">+${duckType.points} points</div>
+                <div class="hatch-result-duck-coins">+${duckCoinsForRarity(duckType.rarity)} 🦆🪙</div>
             </div>
         `;
     }
@@ -3401,6 +3791,7 @@
             rarity.textContent = duckType.rarity.toUpperCase();
             rarity.className = `modal-rarity-badge rarity-${duckType.rarity}`;
             document.getElementById('modalPoints').textContent = `+${duckType.points} points`;
+            document.getElementById('modalDuckCoins').textContent = `+${duckCoinsForRarity(duckType.rarity)} 🦆🪙`;
 
             singleView.classList.remove('hidden');
             batchView.classList.add('hidden');
@@ -3702,15 +4093,26 @@
         renderCardGrid();
     }
 
-    function buildCardBodyHtml(type, count) {
+    // showCount is false for a duck shown as part of a team (your own team
+    // slots, or another player's team on the leaderboard) — a team lineup
+    // is about which ducks were picked, not how many copies you happen to
+    // own of each, so the ×N line is dropped there. Still shown in the
+    // Collection grid, where "how many do I have" is the point.
+    // emojiSizePx has to be threaded through explicitly rather than just
+    // shrinking .card-emoji in CSS: renderDuckDisplay() inline-styles a
+    // sprite <img> to an exact pixel size, which a CSS font-size/min-height
+    // change on the container has no effect on (only the emoji-fallback
+    // case reads from font-size) — the art would just overflow a visually
+    // smaller container otherwise.
+    function buildCardBodyHtml(type, count, showCount = true, emojiSizePx = 100) {
         return `
             <div class="card-emoji">
-                ${renderDuckDisplay(type, 100)}
+                ${renderDuckDisplay(type, emojiSizePx)}
             </div>
             <div class="card-name">${type.name}</div>
             <div class="card-rarity rarity-${type.rarity}">${type.rarity.toUpperCase()}</div>
             <div class="card-points">${type.points} pts</div>
-            <div class="card-count">×${count}</div>
+            ${showCount ? `<div class="card-count">×${count}</div>` : ''}
         `;
     }
 
@@ -3726,8 +4128,8 @@
             if (member) {
                 slotsHtml.push(`
                     <div class="team-slot filled">
-                        <div class="card in-team">
-                            ${buildCardBodyHtml(member.type, member.count)}
+                        <div class="card in-team ${getOwnershipFoilClass(member.count)}">
+                            ${buildCardBodyHtml(member.type, member.count, false)}
                             <button class="team-slot-remove" data-duck-name="${member.type.name}" aria-label="Remove from team">✕</button>
                         </div>
                     </div>
@@ -3756,7 +4158,7 @@
             const teamState = getTeamButtonState(duck.type.name);
             return `
             <div class="card-wrapper" data-card-index="${idx}">
-                <div class="card ${teamState.className === 'in-team' ? 'in-team' : ''}">
+                <div class="card ${teamState.className === 'in-team' ? 'in-team' : ''} ${getOwnershipFoilClass(duck.count)}">
                     ${buildCardBodyHtml(duck.type, duck.count)}
                 </div>
             </div>
@@ -3862,6 +4264,23 @@
         renderUndiscoveredSection();
     }
 
+    // Shifts a holographic card's rainbow/sparkle background-position to
+    // track its current tilt (rotX/rotY, the same degrees already driving
+    // the card's rotateX/rotateY transform) so the foil visibly moves as
+    // the card turns, like light catching a real holo card. Harmless no-op
+    // on a non-holographic card — the CSS only paints anything there when
+    // the :has() rarity selector matches, so this just sets an unused
+    // background-position on it. Clamped to +-45deg so a big/fast drag past
+    // that (unbounded, unlike the hover-based inspect tilt) doesn't send
+    // the position out past the gradient's own 0-100% sweep range.
+    function updateHoloTilt(el, rotX, rotY) {
+        const clampedX = Math.max(-45, Math.min(45, rotX));
+        const clampedY = Math.max(-45, Math.min(45, rotY));
+        const x = 50 + (clampedY / 45) * 50;
+        const y = 50 - (clampedX / 45) * 50;
+        el.style.backgroundPosition = `${x}% ${y}%, ${x}% ${y}%`;
+    }
+
     // Card 3D-rotation drag + click-to-select are wired once (not per render)
     // so re-rendering the grid on every team toggle doesn't stack listeners.
     function initCollectionInteractions() {
@@ -3884,6 +4303,7 @@
             startX = e.clientX;
             startY = e.clientY;
             card.classList.remove('resetting');
+            card.classList.add('holo-tilting');
             card.style.transition = 'none';
         });
 
@@ -3895,6 +4315,7 @@
             currentRotY = deltaX * 2.5;
             currentRotX = deltaY * 2.5;
             activeCard.card.style.transform = `rotateX(${currentRotX}deg) rotateY(${currentRotY}deg)`;
+            updateHoloTilt(activeCard.card, currentRotX, currentRotY);
         });
 
         document.addEventListener('mouseup', () => {
@@ -3902,8 +4323,10 @@
 
             isRotating = false;
             activeCard.card.classList.add('resetting');
+            activeCard.card.classList.remove('holo-tilting');
             activeCard.card.style.transition = 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
             activeCard.card.style.transform = 'rotateX(0) rotateY(0)';
+            activeCard.card.style.backgroundPosition = '';
             activeCard = null;
         });
 
@@ -3928,6 +4351,15 @@
     function inspectCard(idx) {
         const duck = userDucks[idx];
         const display = document.getElementById('cardLargeDisplay');
+
+        // Reset the foil-tier class each time: this element is reused across
+        // every inspectCard() call (only its innerHTML gets replaced above),
+        // so a stale tier from whichever duck was inspected last would
+        // otherwise stick around instead of matching this one. The rarity
+        // border glow doesn't need this same reset — it's driven by :has()
+        // off the rarity badge in the innerHTML just replaced, so it's
+        // already correct for whichever duck is now showing.
+        display.className = `card-large ${getOwnershipFoilClass(duck.count)}`.trim();
 
         display.innerHTML = `
             <div class="card-large-emoji">
@@ -3961,6 +4393,7 @@
 
         cardLarge.addEventListener('mousemove', (e) => {
             cardLarge.classList.remove('resetting');
+            cardLarge.classList.add('holo-tilting');
             cardLarge.style.transition = 'none';
             const rect = cardLarge.getBoundingClientRect();
             const x = e.clientX - rect.left - rect.width / 2;
@@ -3968,12 +4401,15 @@
             inspectRotY = (x / rect.width) * 45;
             inspectRotX = -(y / rect.height) * 45;
             cardLarge.style.transform = `rotateX(${inspectRotX}deg) rotateY(${inspectRotY}deg)`;
+            updateHoloTilt(cardLarge, inspectRotX, inspectRotY);
         });
 
         cardLarge.addEventListener('mouseleave', () => {
             cardLarge.classList.add('resetting');
+            cardLarge.classList.remove('holo-tilting');
             cardLarge.style.transition = 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
             cardLarge.style.transform = 'rotateX(0) rotateY(0)';
+            cardLarge.style.backgroundPosition = '';
         });
 
         openModal('cardInspectionModal');
@@ -4012,8 +4448,9 @@
         if (entry.team.length === 0) {
             cardsContainer.innerHTML = '<div class="player-team-empty">This player hasn\'t set a team yet.</div>';
         } else {
+            // 52px art to match #playerTeamCards .card-emoji's compact sizing (CSS above).
             cardsContainer.innerHTML = entry.team.map(d => `
-                <div class="card">${buildCardBodyHtml(d.type, d.count)}</div>
+                <div class="card ${getOwnershipFoilClass(d.count)}">${buildCardBodyHtml(d.type, d.count, false, 52)}</div>
             `).join('');
         }
 
@@ -4182,6 +4619,7 @@
     const STORAGE_KEY_SETTINGS = 'duck_rng_settings';
     const STORAGE_KEY_TEAM = 'duck_rng_team';
     const STORAGE_KEY_ANON_TOKENS = 'duck_rng_anon_tokens';
+    const STORAGE_KEY_ANON_DUCK_COINS = 'duck_rng_anon_duck_coins';
     const STORAGE_KEY_PITY = 'duck_rng_pity';
     const ANON_STARTING_TOKENS = 1000;
 
@@ -4228,6 +4666,30 @@
             localStorage.setItem(STORAGE_KEY_ANON_TOKENS, String(anonTokens));
         } catch (e) {
             console.warn('Failed to save anonymous token balance:', e);
+        }
+    }
+
+    // Same local-only pattern as anonTokens above, but for Duck Coins —
+    // starts at 0 (nothing to bonus-grant here, unlike the token sign-up
+    // incentive) and is likewise never uploaded when signing up.
+    let anonDuckCoins = 0;
+
+    function loadAnonDuckCoins() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_ANON_DUCK_COINS);
+            if (saved !== null && !isNaN(parseInt(saved))) {
+                anonDuckCoins = parseInt(saved);
+            }
+        } catch (e) {
+            console.warn('Failed to load anonymous Duck Coin balance:', e);
+        }
+    }
+
+    function saveAnonDuckCoins() {
+        try {
+            localStorage.setItem(STORAGE_KEY_ANON_DUCK_COINS, String(anonDuckCoins));
+        } catch (e) {
+            console.warn('Failed to save anonymous Duck Coin balance:', e);
         }
     }
 
@@ -4357,6 +4819,7 @@
         if (currentUser) {
             area.innerHTML = `
                 <button class="token-badge" id="tokenBadge">🪙 ${currentUser.tokens}</button>
+                <span class="token-badge duck-coin-badge" id="duckCoinBadge" title="Duck Coins — earned from hatching">🦆🪙 ${currentUser.duckCoins || 0}</span>
                 <button class="daily-reward-btn ${currentUser.dailyRewardAvailable ? 'available' : ''}" id="dailyRewardBtn" aria-label="Daily Reward">🎁</button>
                 <span class="auth-username">${currentUser.username || currentUser.email}</span>
                 <button class="auth-btn" id="logoutBtn">Logout</button>
@@ -4367,6 +4830,7 @@
         } else {
             area.innerHTML = `
                 <button class="token-badge" id="anonTokenBadge">🪙 ${anonTokens}</button>
+                <span class="token-badge duck-coin-badge" id="anonDuckCoinBadge" title="Duck Coins — earned from hatching">🦆🪙 ${anonDuckCoins}</span>
                 <div class="login-btn-wrap">
                     <button class="auth-btn" id="logInBtn">Log In</button>
                     ${currentTab === 'hatch' ? '<span class="signup-incentive">🎉 +1000 coins with an account</span>' : ''}
@@ -5089,6 +5553,7 @@
         loadSettings();
         loadGame();
         loadAnonTokens();
+        loadAnonDuckCoins();
         loadPityCounters();
         document.getElementById('hatchBtn').textContent = `Hatch ${HATCH_COST} 🪙`;
         document.getElementById('hatch3Btn').textContent = `Hatch x3 ${HATCH_COST * 3} 🪙`;

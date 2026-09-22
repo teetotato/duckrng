@@ -6,6 +6,7 @@ const pool = require('../config/database');
 const logger = require('../utils/logger');
 const { TERMS_VERSION } = require('../config/legal');
 const { sendPasswordResetEmail } = require('../utils/mailer');
+const { containsProfanity } = require('../utils/profanityFilter');
 const { authLimiter, passwordResetLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
@@ -39,6 +40,7 @@ function toPublicUser(row, dailyRewardAvailable) {
         username: row.username,
         createdAt: row.created_at,
         tokens: row.tokens,
+        duckCoins: row.duck_coins,
         dailyStreak: row.daily_streak,
         dailyRewardAvailable
     };
@@ -57,6 +59,9 @@ router.post('/register', authLimiter, async (req, res) => {
         return res.status(400).json({
             error: 'Username must be 3-20 characters and can only contain letters, numbers, and underscores'
         });
+    }
+    if (containsProfanity(username)) {
+        return res.status(400).json({ error: 'That username is not allowed. Please choose another.' });
     }
     if (!password || !PASSWORD_RE.test(password)) {
         return res.status(400).json({
@@ -84,7 +89,7 @@ router.post('/register', authLimiter, async (req, res) => {
         const result = await pool.query(
             `INSERT INTO users (email, username, password_hash, terms_version, terms_accepted_at)
              VALUES ($1, $2, $3, $4, NOW())
-             RETURNING id, email, username, created_at, tokens, daily_streak, token_version`,
+             RETURNING id, email, username, created_at, tokens, duck_coins, daily_streak, token_version`,
             [normalizedEmail, username, passwordHash, TERMS_VERSION]
         );
 
@@ -112,7 +117,7 @@ router.post('/login', authLimiter, async (req, res) => {
     try {
         const normalizedIdentifier = identifier.trim().toLowerCase();
         const result = await pool.query(
-            `SELECT id, email, username, password_hash, created_at, tokens, daily_streak, token_version,
+            `SELECT id, email, username, password_hash, created_at, tokens, duck_coins, daily_streak, token_version,
                     last_daily_claim::text AS last_daily_claim
              FROM users WHERE email = $1 OR LOWER(username) = $1`,
             [normalizedIdentifier]

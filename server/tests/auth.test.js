@@ -71,6 +71,18 @@ describe('POST /api/auth/register', () => {
         expect(res.status).toBe(400);
     });
 
+    it('rejects a profane username', async () => {
+        const res = await request(app).post('/api/auth/register').send({
+            email: 'a@b.com',
+            termsVersion: TERMS_VERSION,
+            username: 'sh1tduck',
+            password: 'password1',
+            confirmPassword: 'password1'
+        });
+        expect(res.status).toBe(400);
+        expect(pool.query).not.toHaveBeenCalled();
+    });
+
     it('rejects an already-registered email', async () => {
         pool.query.mockResolvedValueOnce({ rows: [{ id: 'existing-id' }] });
         const res = await request(app).post('/api/auth/register').send({
@@ -94,6 +106,7 @@ describe('POST /api/auth/register', () => {
                     username: 'newduck',
                     created_at: new Date().toISOString(),
                     tokens: 1000,
+                    duck_coins: 0,
                     daily_streak: 0
                 }]
             });
@@ -107,6 +120,7 @@ describe('POST /api/auth/register', () => {
         });
 
         expect(res.status).toBe(201);
+        expect(res.body.user.duckCoins).toBe(0);
         expect(pool.query).toHaveBeenLastCalledWith(
             expect.stringContaining('terms_accepted_at'),
             expect.arrayContaining([TERMS_VERSION])

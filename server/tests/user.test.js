@@ -102,6 +102,62 @@ describe('POST /api/user/tokens/spend', () => {
     });
 });
 
+describe('POST /api/user/duck-coins/award', () => {
+    it('awards Duck Coins atomically and returns the new balance', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [{ duck_coins: 37 }] });
+        const res = await request(app).post('/api/user/duck-coins/award')
+            .set('Authorization', authHeader())
+            .send({ amount: 12, eggs: 3 });
+        expect(res.status).toBe(200);
+        expect(res.body.duckCoins).toBe(37);
+        expect(pool.query).toHaveBeenLastCalledWith(expect.any(String), [12, 'user-1']);
+    });
+
+    it('accepts the lowest and highest amount a batch could plausibly earn (all common vs. all mythical)', async () => {
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [{ duck_coins: 3 }] });
+        const low = await request(app).post('/api/user/duck-coins/award')
+            .set('Authorization', authHeader())
+            .send({ amount: 3, eggs: 3 }); // 3 commons
+        expect(low.status).toBe(200);
+
+        mockAuthOk();
+        pool.query.mockResolvedValueOnce({ rows: [{ duck_coins: 75 }] });
+        const high = await request(app).post('/api/user/duck-coins/award')
+            .set('Authorization', authHeader())
+            .send({ amount: 75, eggs: 3 }); // 3 mythicals
+        expect(high.status).toBe(200);
+    });
+
+    it('rejects an amount higher than the batch could plausibly earn, without touching the balance', async () => {
+        mockAuthOk();
+        const res = await request(app).post('/api/user/duck-coins/award')
+            .set('Authorization', authHeader())
+            .send({ amount: 76, eggs: 3 }); // 3 mythicals is only 75
+        expect(res.status).toBe(400);
+        expect(pool.query).toHaveBeenCalledTimes(1); // only the requireAuth lookup
+    });
+
+    it('rejects an amount lower than the batch could plausibly earn', async () => {
+        mockAuthOk();
+        const res = await request(app).post('/api/user/duck-coins/award')
+            .set('Authorization', authHeader())
+            .send({ amount: 2, eggs: 3 }); // 3 commons is at least 3
+        expect(res.status).toBe(400);
+    });
+
+    it('rejects a non-integer or oversized egg count', async () => {
+        for (const eggs of [0, 1.5, 11, '3']) {
+            mockAuthOk();
+            const res = await request(app).post('/api/user/duck-coins/award')
+                .set('Authorization', authHeader())
+                .send({ amount: 1, eggs });
+            expect(res.status).toBe(400);
+        }
+    });
+});
+
 describe('POST /api/user/daily-reward/claim', () => {
     it('rejects a second claim on the same UTC day', async () => {
         mockAuthOk();

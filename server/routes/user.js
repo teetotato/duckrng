@@ -2,7 +2,7 @@ const express = require('express');
 const pool = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const logger = require('../utils/logger');
-const { calculateTeamPoints } = require('../config/ducks');
+const { calculateTeamPoints, DUCK_COIN_VALUES } = require('../config/ducks');
 const { currentWeekStartUTC } = require('../utils/week');
 
 const router = express.Router();
@@ -14,6 +14,12 @@ const MAX_TEAM_SIZE = 6;
 // sync manually; there's no shared module between the frontend and backend.
 const HATCH_COST = 50;
 const MAX_EGGS_PER_HATCH = 10;
+
+// Bounds for /duck-coins/award below: the least and most a single hatched
+// egg could plausibly earn (a common vs. a mythical), used to sanity-check
+// a claimed amount against the batch size it's for.
+const MIN_DUCK_COIN_PER_EGG = Math.min(...Object.values(DUCK_COIN_VALUES));
+const MAX_DUCK_COIN_PER_EGG = Math.max(...Object.values(DUCK_COIN_VALUES));
 
 // Source of truth for the payout schedule — duck_game_enhanced.html has a
 // display-only copy under the same constant name. Keep both in sync manually;
@@ -31,7 +37,7 @@ function todayUTC() {
 router.get('/profile', requireAuth, async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT id, email, username, created_at, last_login, tokens, daily_streak,
+            `SELECT id, email, username, created_at, last_login, tokens, duck_coins, daily_streak,
                     last_daily_claim::text AS last_daily_claim
              FROM users WHERE id = $1`,
             [req.user.userId]
@@ -51,6 +57,7 @@ router.get('/profile', requireAuth, async (req, res) => {
             createdAt: user.created_at,
             lastLogin: user.last_login,
             tokens: user.tokens,
+            duckCoins: user.duck_coins,
             dailyStreak: user.daily_streak,
             dailyRewardAvailable: lastClaim !== todayUTC()
         });
@@ -105,6 +112,46 @@ router.post('/tokens/spend', requireAuth, async (req, res) => {
     } catch (err) {
         logger.error(`Token spend error: ${err.stack || err.message}`);
         res.status(500).json({ error: 'Failed to spend tokens' });
+    }
+});
+
+// Awards Duck Coins for a hatch already paid for via /tokens/spend above.
+// A separate call rather than folded into that one: the coin amount depends
+// on which rarities were actually rolled, and rolling happens client-side
+// only after /tokens/spend succeeds (see the comment in createDuck() in
+// duck_game_enhanced.html — ducks aren't rolled until tokens are actually
+// spent, so pity progress isn't burned on a hatch that never happened), so
+// the amount to award isn't known yet at that point.
+// `eggs` is the same hatch-batch size /tokens/spend already validates;
+// here it's only used to bound the claimed amount to what that many hatches
+// could plausibly earn (1-25 Duck Coins each). This is the same trust level
+// already accepted for the weekly hatch count above — real validation would
+// need hatching itself to be server-authoritative, a known, separate,
+// pre-existing limitation this doesn't change.
+router.post('/duck-coins/award', requireAuth, async (req, res) => {
+    const { amount, eggs } = req.body || {};
+
+    if (!Number.isInteger(eggs) || eggs < 1 || eggs > MAX_EGGS_PER_HATCH) {
+        return res.status(400).json({ error: 'Invalid eggs' });
+    }
+    if (!Number.isInteger(amount) || amount < eggs * MIN_DUCK_COIN_PER_EGG || amount > eggs * MAX_DUCK_COIN_PER_EGG) {
+        return res.status(400).json({ error: 'Invalid Duck Coin amount' });
+    }
+
+    try {
+        const result = await pool.query(
+            'UPDATE users SET duck_coins = duck_coins + $1 WHERE id = $2 RETURNING duck_coins',
+            [amount, req.user.userId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+
+        res.json({ duckCoins: result.rows[0].duck_coins });
+    } catch (err) {
+        logger.error(`Duck Coin award error: ${err.stack || err.message}`);
+        res.status(500).json({ error: 'Failed to award Duck Coins' });
     }
 });
 
