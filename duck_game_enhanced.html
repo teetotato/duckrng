@@ -113,7 +113,7 @@
         }
 
         /* Bottom tab bar — hidden on desktop, shown in its place on mobile
-           (see the max-width: 767px media query) so nav tabs stop competing
+           (see the max-width: 1320px media query) so nav tabs stop competing
            with the header for space. */
         .bottom-nav {
             display: none;
@@ -871,16 +871,14 @@
             align-items: start;
         }
 
-        @media (max-width: 767px) {
+        @media (max-width: 1320px) {
             .card-grid {
                 grid-template-columns: repeat(2, 1fr);
             }
 
-            /* Leaderboard team showcase: 2 columns (up to 3 rows) instead
-               of desktop's 3 (up to 2 rows) — see #playerTeamCards above. */
-            #playerTeamCards {
-                grid-template-columns: repeat(2, 1fr);
-            }
+            /* #playerTeamCards and .team-slots mobile overrides moved out
+               of this block — see the dedicated @media block at the very
+               end of the stylesheet for why. */
 
             .header .nav-tabs {
                 display: none;
@@ -1129,9 +1127,15 @@
             color: var(--muted-color);
         }
 
+        /* A fixed shape for the (up to) 6-slot team rather than auto-fit:
+           one row of 6 on desktop (6 = MAX_TEAM_SIZE in the JS, kept in
+           sync by hand — same duplication pattern as HATCH_COST/etc.
+           elsewhere in this file); the max-width: 1320px override below
+           drops that to 2 columns (up to 3 rows) on mobile, where a single
+           row of 6 wouldn't fit. */
         .team-slots {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            grid-template-columns: repeat(6, 1fr);
             gap: 16px;
         }
 
@@ -1789,7 +1793,7 @@
            much longer, variable-length duck lists — that one also uses
            .player-team-cards, sharing the component, but shouldn't be
            forced into a fixed column count. 3 columns (up to 2 rows for a
-           full team) on desktop; the max-width: 767px override below drops
+           full team) on desktop; the max-width: 1320px override below drops
            it to 2 columns (up to 3 rows) on mobile.
            Also visibly more compact than a Collection card: at full
            Collection sizing, 6 of them (2 full rows) plus the panel's own
@@ -2116,7 +2120,7 @@
             color: var(--text-color);
         }
 
-        .login-btn-wrap {
+        .signup-btn-wrap {
             position: relative;
         }
 
@@ -2543,6 +2547,28 @@
             display: none !important;
         }
 
+        /* Mobile overrides for .team-slots and #playerTeamCards, kept in
+           their own media query block down here rather than folded into
+           the big shared one near the top of this stylesheet. Reason: both
+           of their base (desktop) rules are declared further down in the
+           file than that shared block, and CSS's cascade tie-break between
+           equal-specificity rules is source order, not "inside a media
+           query wins automatically." An override declared earlier in the
+           file than its own base rule gets silently shadowed by that base
+           rule at every viewport width, mobile included — which is exactly
+           what was happening here. Declaring the override after the base
+           rule (simplest fix, no specificity trickery needed) is why this
+           lives down here instead of up there. */
+        @media (max-width: 1320px) {
+            .team-slots {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            #playerTeamCards {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
     </style>
 </head>
 <body>
@@ -2704,7 +2730,7 @@
     <div class="bottom-nav-spacer"></div>
 </div>
 
-<!-- Bottom tab bar (mobile only — see the max-width: 767px media query) -->
+<!-- Bottom tab bar (mobile only — see the max-width: 1320px media query) -->
 <div class="bottom-nav">
     <button class="bottom-nav-tab active" data-tab="hatch">
         <span class="bottom-nav-icon">🥚</span>
@@ -3197,6 +3223,11 @@
     // imageUrl is optional; leave it '' to keep the plain colored egg shape.
     const eggs = [
         { name: 'Duck Egg', color: '#A8D8F0', imageUrl: 'images/eggs/duck-egg/Duck Egg.png', crackedImageUrl: 'images/eggs/duck-egg/Duck Egg Cracked.png' },
+        // Dark-navy-blue recolor of the Duck Egg sprite (same shape/shading,
+        // hue shifted + darkened — see scripts/ or the recolor step's notes)
+        // rather than reusing the pale original. `color` only ever shows if
+        // the sprite fails to load.
+        { name: 'Legally Distinct College Mascot Egg', color: '#1B2A6B', imageUrl: 'images/eggs/college-mascot-egg/College Mascot Egg.png', crackedImageUrl: 'images/eggs/college-mascot-egg/College Mascot Egg Cracked.png' },
     ];
 
     // To add a duck: add one entry here with a rarity and an egg name. No
@@ -3216,6 +3247,16 @@
         { name: "Coot", rarity: "rare", emoji: "🦆", imageUrl: "images/ducks/Coot.png", egg: "Duck Egg", description: "Coots" },
         { name: "Rubber Duck", rarity: "epic", emoji: "🦆", imageUrl: "images/ducks/Rubber Duck.png", egg: "Duck Egg", description: "Floating 'round your bathtub" },
         { name: "Tufted Duck", rarity: "rare", emoji: "🦆", imageUrl: "images/ducks/Tufted Duck.png", egg: "Duck Egg", description: "Snazzy slicked back hair" },
+        { name: "Red Owl Duck", rarity: "rare", emoji: "🦉", imageUrl: "images/ducks/Red Owl Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Snazzy graduation cap, hopefully that will be you soon" },
+        { name: "Jackalope Duck", rarity: "rare", emoji: "🦌", imageUrl: "images/ducks/Jackalope Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Fun fact: a jackrabbit (half of the jackalope) is not a rabbit but a hare" },
+        { name: "Pink Eagle Duck", rarity: "rare", emoji: "🦅", imageUrl: "images/ducks/Pink Eagle Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Friend of the mighty eagle" },
+        { name: "Cyan Duck", rarity: "rare", emoji: "🦆", imageUrl: "images/ducks/Cyan Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Beep beep!" },
+        { name: "Green Dragon Duck", rarity: "rare", emoji: "🐉", imageUrl: "images/ducks/Green Dragon Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Firebreathing not included" },
+        { name: "Beige Lion Duck", rarity: "rare", emoji: "🦁", imageUrl: "images/ducks/Beige Lion Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Not an actuall species btw" },
+        { name: "White Swan Duck", rarity: "rare", emoji: "🦢", imageUrl: "images/ducks/White Swan Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Tchaikovsky's favorite" },
+        { name: "Purple Duck", rarity: "rare", emoji: "🦆", imageUrl: "images/ducks/Purple Duck.png", egg: "Legally Distinct College Mascot Egg", description: "William Afton's fursona" },
+        { name: "Brown Foxy Duck", rarity: "rare", emoji: "🦊", imageUrl: "images/ducks/Brown Foxy Duck.png", egg: "Legally Distinct College Mascot Egg", description: "Mascot of the old people home" },
+        { name: "Brown Kangaroo Duck", rarity: "rare", emoji: "🦘", imageUrl: "images/ducks/Brown Kangaroo Duck.png", egg: "Legally Distinct College Mascot Egg", description: "What's in its pouch!?" },
     ];
 
     // Relative weights, not required to sum to 100 — each rarity's actual
@@ -3818,10 +3859,10 @@
        animation toggled on and off between the walking and idle states. */
 
     // 150% of the original 64px sprite (120% = 77px on mobile) — kept in
-    // sync with .wander-duck's CSS width/height (and its max-width:767px
+    // sync with .wander-duck's CSS width/height (and its max-width:1320px
     // override) by hand. Read once at load, same as the rest of the app's
     // mobile-vs-desktop choices; doesn't live-update across a resize.
-    const WANDER_DUCK_SIZE = window.innerWidth <= 767 ? 77 : 96;
+    const WANDER_DUCK_SIZE = window.innerWidth <= 1320 ? 77 : 96;
     const WANDER_SPEED_MIN = 150; // px/sec
     const WANDER_SPEED_MAX = 200; // px/sec
     const WANDER_WALK_MS_MIN = 2000;
@@ -4605,7 +4646,7 @@
         if (tab === 'leaderboard') renderLeaderboard();
         if (tab === 'shop') renderShop();
 
-        // The signup-incentive bubble under Log In should only show on the
+        // The signup-incentive bubble under Sign Up should only show on the
         // Hatch/home tab, not float over other tabs' content.
         renderAuthArea();
     }
@@ -4831,11 +4872,11 @@
             area.innerHTML = `
                 <button class="token-badge" id="anonTokenBadge">🪙 ${anonTokens}</button>
                 <span class="token-badge duck-coin-badge" id="anonDuckCoinBadge" title="Duck Coins — earned from hatching">🦆🪙 ${anonDuckCoins}</span>
-                <div class="login-btn-wrap">
-                    <button class="auth-btn" id="logInBtn">Log In</button>
+                <button class="auth-btn" id="logInBtn">Log In</button>
+                <div class="signup-btn-wrap">
+                    <button class="auth-btn primary" id="signUpBtn">Sign Up</button>
                     ${currentTab === 'hatch' ? '<span class="signup-incentive">🎉 +1000 coins with an account</span>' : ''}
                 </div>
-                <button class="auth-btn primary" id="signUpBtn">Sign Up</button>
             `;
             document.getElementById('logInBtn').addEventListener('click', () => showAuthModal('loginModal'));
             document.getElementById('signUpBtn').addEventListener('click', () => showAuthModal('registerModal'));

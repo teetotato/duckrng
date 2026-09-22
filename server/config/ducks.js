@@ -34,7 +34,17 @@ const DUCK_RARITIES = {
     "404 Duck Not Found": "mythical",
     Coot: "rare",
     "Rubber Duck": "epic",
-    "Tufted Duck": "rare"
+    "Tufted Duck": "rare",
+    "Red Owl Duck": "rare",
+    "Jackalope Duck": "rare",
+    "Pink Eagle Duck": "rare",
+    "Cyan Duck": "rare",
+    "Green Dragon Duck": "rare",
+    "Beige Lion Duck": "rare",
+    "White Swan Duck": "rare",
+    "Purple Duck": "rare",
+    "Brown Foxy Duck": "rare",
+    "Brown Kangaroo Duck": "rare"
 };
 
 // A player's leaderboard score is the points of the ducks on their saved
