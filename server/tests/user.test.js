@@ -198,11 +198,11 @@ describe('PUT /api/user/game-data', () => {
             .set('Authorization', authHeader())
             .send({
                 userDucks: [
-                    { typeName: 'Ruby', count: 3, egg: 'Red Egg', obtained: '2026-09-21' },
-                    { typeName: 'Golden', count: 1, egg: 'Yellow Egg', obtained: '2026-09-21' }
+                    { typeName: 'Mallard', count: 3, egg: 'Duck Egg', obtained: '2026-09-21' },
+                    { typeName: 'Long Boi', count: 1, egg: 'Duck Egg', obtained: '2026-09-21' }
                 ],
                 currentEggIndex: 0,
-                selectedTeam: ['Golden', 'Golden', 'Ruby']
+                selectedTeam: ['Long Boi', 'Long Boi', 'Mallard']
             });
         expect(pool.query).toHaveBeenLastCalledWith(
             expect.stringContaining('GREATEST(game_data.high_points'),

@@ -151,6 +151,25 @@
             font-size: 20px;
         }
 
+        /* Draws the eye to the Shop tab (nav-tab on desktop, bottom-nav-tab
+           on mobile) without needing a "New!" badge or similar. */
+        .shop-sparkle {
+            display: inline-block;
+            margin-left: 4px;
+            animation: shopSparklePulse 1.6s ease-in-out infinite;
+        }
+
+        @keyframes shopSparklePulse {
+            0%, 100% { transform: scale(1); opacity: 0.85; }
+            50% { transform: scale(1.35); opacity: 1; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .shop-sparkle {
+                animation: none;
+            }
+        }
+
         /* Reserves real layout space in the flex column for the fixed
            .bottom-nav below, so .main-content's own box (and therefore its
            overflow clipping of the full-bleed Collection/Leaderboard/Shop
@@ -204,8 +223,12 @@
             position: absolute;
             top: 0;
             left: 0;
-            width: 64px;
-            height: 64px;
+            /* 150% of the original 64px sprite. Kept in sync with
+               WANDER_DUCK_SIZE in JS by hand — no shared source between CSS
+               and JS in this single-file build; the mobile override below
+               (120% = 77px) has a matching JS-side check. */
+            width: 96px;
+            height: 96px;
             cursor: pointer;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
@@ -367,7 +390,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 52px;
+            font-size: 78px;
             /* Bottom-center pivot so the rotation swings like a pendulum
                hanging from the duck's feet, not spinning from its middle. */
             transform-origin: 50% 100%;
@@ -531,7 +554,11 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
+            /* No overflow:hidden — the oval is only a fallback shape/color
+               for when there's no sprite (or it fails to load); once a
+               sprite is set it's meant to render bigger than the oval and
+               spill past its edges, not be clipped to it. Flexbox centering
+               still keeps it centered on the oval even while overflowing. */
         }
 
         .egg.has-image::before {
@@ -595,10 +622,69 @@
             transform: scale(0.98);
         }
 
-        .hatch-odds {
-            font-size: 13px;
+        .egg-name-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .egg-name-row .egg-name {
+            margin-bottom: 0;
+        }
+
+        .egg-info-btn {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: none;
+            background: var(--hover-bg);
             color: var(--muted-color);
-            line-height: 1.6;
+            font-size: 14px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .egg-info-btn:hover {
+            color: var(--text-color);
+            background-color: var(--hover-bg-strong);
+        }
+
+        /* Egg info modal: one section per rarity present in the egg, each
+           showing that egg's actual (renormalized) odds for the tier. */
+        .egg-info-rarity-group {
+            margin-bottom: 28px;
+        }
+
+        .egg-info-rarity-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .egg-info-rarity-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .egg-info-rarity-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-color);
+            letter-spacing: 0.02em;
+        }
+
+        .egg-info-rarity-prob {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted-color);
         }
 
         /* ============================================
@@ -690,6 +776,13 @@
                 linear-gradient(45deg, transparent 48%, rgba(0,0,0,0.1) 48%, rgba(0,0,0,0.1) 52%, transparent 52%),
                 linear-gradient(-45deg, transparent 48%, rgba(0,0,0,0.1) 48%, rgba(0,0,0,0.1) 52%, transparent 52%);
             pointer-events: none;
+        }
+
+        /* A dedicated cracked-egg sprite already has cracks drawn into the
+           art — suppress the generic CSS crack-line overlay above so they
+           don't double up (see playCrackedEggStage). */
+        .egg-stage.stage-cracked.has-cracked-sprite::after {
+            content: none;
         }
 
         /* Duck pop state */
@@ -787,6 +880,59 @@
 
             .bottom-nav-spacer {
                 display: block;
+            }
+
+            /* With nav-tabs hidden, the header only needs to fit the logo,
+               auth area and settings gear — but at phone width even that
+               doesn't fit at desktop sizing (was overflowing ~50px, clipping
+               the logo and pushing the settings button off-screen). Tighten
+               padding/gaps and drop the username label, the least essential
+               piece, rather than truncating or wrapping anything. */
+            .header {
+                padding: 14px 16px;
+            }
+
+            .logo {
+                font-size: 18px;
+            }
+
+            .header-right {
+                gap: 8px;
+            }
+
+            .auth-area {
+                gap: 8px;
+            }
+
+            .auth-username {
+                display: none;
+            }
+
+            .auth-btn {
+                padding: 8px 12px;
+                font-size: 13px;
+            }
+
+            .token-badge {
+                padding: 8px 10px;
+                font-size: 13px;
+            }
+
+            .settings-btn {
+                width: 38px;
+                height: 38px;
+                font-size: 18px;
+            }
+
+            /* 120% of the original 64px sprite (vs. 150% on desktop) — has a
+               matching JS-side check on WANDER_DUCK_SIZE. */
+            .wander-duck {
+                width: 77px;
+                height: 77px;
+            }
+
+            .wander-duck-sprite {
+                font-size: 62px;
             }
         }
 
@@ -985,12 +1131,12 @@
         }
 
         .card-emoji {
-            font-size: 50px;
+            font-size: 100px;
             margin-bottom: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 50px;
+            min-height: 100px;
         }
 
         .card-name {
@@ -1375,7 +1521,14 @@
             background: var(--card-bg);
             border-radius: 16px;
             padding: 40px;
-            max-width: 700px;
+            /* A flex item (this modal's overlay centers via flex) shrinks to
+               fit its content by default, and a `repeat(auto-fit, minmax())`
+               grid inside an unconstrained/shrink-to-fit box degenerates to a
+               single column — it has no definite width to fit multiple tracks
+               against. An explicit width (not just max-width) gives the grid
+               real room to lay out multiple columns; the min() still leaves a
+               32px gutter on narrow viewports. */
+            width: min(700px, calc(100vw - 64px));
             max-height: 80vh;
             overflow-y: auto;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
@@ -1509,12 +1662,12 @@
         }
 
         .hatch-result-emoji {
-            font-size: 40px;
+            font-size: 80px;
             margin-bottom: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 40px;
+            min-height: 80px;
         }
 
         .hatch-result-name {
@@ -1973,17 +2126,8 @@
             padding: 0;
         }
 
-        /* Legal: footer strip, Terms/Privacy modals, signup consent checkbox */
-        .legal-footer {
-            flex-shrink: 0;
-            padding: 8px 16px;
-            text-align: center;
-            font-size: 12px;
-            color: var(--muted-color);
-            background: var(--bg-color);
-            border-top: 1px solid var(--border-color);
-        }
-
+        /* Legal: Terms/Privacy modals (opened from Settings and the signup
+           consent checkbox — see the shared [data-legal] click handler) */
         .legal-link {
             background: none;
             border: none;
@@ -2090,7 +2234,7 @@
                 <button class="nav-tab active" data-tab="hatch">Hatch</button>
                 <button class="nav-tab" data-tab="collection">Collection</button>
                 <button class="nav-tab" data-tab="leaderboard">Leaderboard</button>
-                <button class="nav-tab" data-tab="shop">Shop</button>
+                <button class="nav-tab" data-tab="shop">Shop<span class="shop-sparkle" aria-hidden="true">✨</span></button>
             </div>
             <div class="auth-area" id="authArea"></div>
             <button class="settings-btn" id="settingsBtn" aria-label="Settings">⚙️</button>
@@ -2118,7 +2262,10 @@
 
             <!-- Standard carousel view -->
             <div id="eggCarouselArea">
-                <div class="egg-name" id="eggName"></div>
+                <div class="egg-name-row">
+                    <div class="egg-name" id="eggName"></div>
+                    <button class="egg-info-btn" id="eggInfoBtn" aria-label="Show possible ducks">ⓘ</button>
+                </div>
                 <div class="egg-carousel">
                     <button class="arrow-btn" id="prevBtn">←</button>
                     <div class="eggs-display">
@@ -2133,17 +2280,19 @@
                     <button class="hatch-button" id="hatch3Btn">Hatch 3 Eggs</button>
                 </div>
                 <div class="auth-error" id="hatchError" style="text-align: center;"></div>
-                <div class="hatch-odds" id="hatchOdds"></div>
             </div>
 
             <!-- Limited Edition carousel view — no eggs configured yet -->
-            <!-- Mirrors the standard view's structure (egg-name, hatch-button,
-                 auth-error, hatch-odds) with hidden placeholder content, so the
+            <!-- Mirrors the standard view's structure (egg-name-row, hatch-button,
+                 auth-error) with hidden placeholder content, so the
                  centered .hatch-container is the same total height either way
                  and switching tabs doesn't shift everything (including the
                  tab bar itself) up or down. -->
             <div id="limitedCarouselArea" class="hidden">
-                <div class="egg-name" style="visibility: hidden;">Placeholder</div>
+                <div class="egg-name-row" style="visibility: hidden;">
+                    <div class="egg-name">Placeholder</div>
+                    <button class="egg-info-btn" tabindex="-1">ⓘ</button>
+                </div>
                 <div class="egg-carousel">
                     <div class="eggs-display">
                         <div class="egg active egg-disabled">
@@ -2153,7 +2302,6 @@
                 </div>
                 <button class="hatch-button" disabled>Coming Soon</button>
                 <div class="auth-error" style="text-align: center; visibility: hidden;">Placeholder</div>
-                <div class="hatch-odds" style="visibility: hidden;">Placeholder<br>Placeholder</div>
             </div>
         </div>
 
@@ -2231,11 +2379,6 @@
             <div id="shopBody"></div>
         </div>
     </div>
-    <div class="legal-footer">
-        <button class="legal-link" data-legal="termsModal">Terms &amp; Conditions</button>
-        <span class="legal-footer-sep">·</span>
-        <button class="legal-link" data-legal="privacyModal">Privacy Policy</button>
-    </div>
     <div class="bottom-nav-spacer"></div>
 </div>
 
@@ -2255,7 +2398,7 @@
     </button>
     <button class="bottom-nav-tab" data-tab="shop">
         <span class="bottom-nav-icon">🛒</span>
-        <span class="bottom-nav-label">Shop</span>
+        <span class="bottom-nav-label">Shop<span class="shop-sparkle" aria-hidden="true">✨</span></span>
     </button>
 </div>
 
@@ -2304,6 +2447,16 @@
     <div class="player-team-panel">
         <div class="player-team-title" id="playerTeamTitle"></div>
         <div class="player-team-cards" id="playerTeamCards"></div>
+    </div>
+</div>
+
+<!-- Egg Info Modal: every duck obtainable from an egg, grouped by rarity
+     with that egg's actual odds, undiscovered ones greyed out. -->
+<div id="eggInfoModal" class="card-inspection-modal hidden">
+    <button class="card-inspection-close" id="eggInfoClose">✕</button>
+    <div class="player-team-panel">
+        <div class="player-team-title" id="eggInfoTitle"></div>
+        <div id="eggInfoBody"></div>
     </div>
 </div>
 
@@ -2438,6 +2591,14 @@
                 <button class="settings-option-btn" data-setting="animationSpeed" data-value="0.5">0.5×</button>
                 <button class="settings-option-btn" data-setting="animationSpeed" data-value="1">1×</button>
                 <button class="settings-option-btn" data-setting="animationSpeed" data-value="2">2×</button>
+            </div>
+        </div>
+        <div class="settings-row">
+            <div class="settings-label">Legal</div>
+            <div class="settings-toggle-group">
+                <button class="legal-link" data-legal="termsModal">Terms &amp; Conditions</button>
+                <span class="legal-footer-sep">·</span>
+                <button class="legal-link" data-legal="privacyModal">Privacy Policy</button>
             </div>
         </div>
         <div class="modal-buttons">
@@ -2595,11 +2756,17 @@
          * cracks/pops together instead of one at a time.
          * @param {string} eggColor - The egg's fallback color (e.g., '#FF6B6B')
          * @param {string} eggImageUrl - URL to the egg sprite, shown through the
-         *   closed and cracked stages; falls back to eggColor if empty
+         *   closed stage (and the cracked stage too, if crackedImageUrl isn't
+         *   set); falls back to eggColor if empty
+         * @param {string} crackedImageUrl - URL to a dedicated cracked-egg
+         *   sprite for the cracked stage; falls back to eggImageUrl (or
+         *   eggColor) if empty. When it IS set, the CSS crack-line overlay is
+         *   suppressed since the art already has cracks drawn in — see
+         *   .has-cracked-sprite below.
          * @param {object[]} duckTypes - The rolled ducks (name/emoji/imageUrl/rarity),
          *   each shown as its image sprite if imageUrl is set, otherwise its emoji
          */
-        async start(eggColor, eggImageUrl, duckTypes) {
+        async start(eggColor, eggImageUrl, crackedImageUrl, duckTypes) {
             setHatchBusy(true);
             this.carouselArea.style.display = 'none';
             this.animationArea.style.display = 'block';
@@ -2616,7 +2783,7 @@
             await this.playClosedEggStage(eggColor, eggImageUrl);
 
             // Stage 2: Cracked eggs, each glowing in its own duck's rarity color
-            await this.playCrackedEggStage(eggColor, eggImageUrl, duckTypes);
+            await this.playCrackedEggStage(eggColor, eggImageUrl, crackedImageUrl, duckTypes);
 
             // Stage 3: Duck pop
             await this.playDuckPopStage(duckTypes);
@@ -2641,13 +2808,19 @@
 
         /**
          * Stage 2: Cracked egg(s)
-         * Shows the same egg sprite if set, otherwise a solid colored egg,
-         * plus a glow sized/colored to each egg's own rolled duck's rarity.
+         * Shows the dedicated cracked-egg sprite if set, else the same closed
+         * sprite, else a solid colored egg — plus a glow sized/colored to
+         * each egg's own rolled duck's rarity.
          */
-        async playCrackedEggStage(eggColor, eggImageUrl, duckTypes) {
+        async playCrackedEggStage(eggColor, eggImageUrl, crackedImageUrl, duckTypes) {
             this.stages.forEach((stage, i) => {
                 stage.className = 'egg-stage stage-cracked';
-                applyEggSprite(stage, eggImageUrl, eggColor, 'Cracked Egg');
+                // The CSS crack-line overlay (.stage-cracked::after) is only
+                // needed as a generic stand-in when there's no dedicated
+                // cracked sprite — a real one already has cracks drawn in, so
+                // drawing the CSS lines on top too would double them up.
+                stage.classList.toggle('has-cracked-sprite', !!crackedImageUrl);
+                applyEggSprite(stage, crackedImageUrl || eggImageUrl, eggColor, 'Cracked Egg');
 
                 const glow = RARITY_GLOW[duckTypes[i].rarity];
                 stage.style.setProperty('--rarity-glow-color', glow ? glow.color : 'transparent');
@@ -2700,10 +2873,7 @@
     // derived automatically from whichever ducks below list this egg's name.
     // imageUrl is optional; leave it '' to keep the plain colored egg shape.
     const eggs = [
-        { name: 'Red Egg', color: '#FF6B6B', imageUrl: '' },
-        { name: 'Blue Egg', color: '#4ECDC4', imageUrl: '' },
-        { name: 'Yellow Egg', color: '#FFE66D', imageUrl: '' },
-        { name: 'Green Egg', color: '#95E1D3', imageUrl: '' },
+        { name: 'Duck Egg', color: '#A8D8F0', imageUrl: 'images/eggs/duck-egg/Duck Egg.png', crackedImageUrl: 'images/eggs/duck-egg/Duck Egg Cracked.png' },
     ];
 
     // To add a duck: add one entry here with a rarity and an egg name. No
@@ -2713,18 +2883,16 @@
     // flavor text shown on the inspected card in the Collection; leave it out
     // (or '') and the card simply shows no description.
     const allDucks = [
-        { name: 'Ruby', rarity: 'common', emoji: '🦆', imageUrl: '', egg: 'Red Egg', description: 'A cheerful little duck who insists her feathers are actual rubies. Nobody has had the heart to check.' },
-        { name: 'Scarlet', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Red Egg', description: 'Blushes at the slightest compliment, which makes her feathers glow an even deeper red.' },
-        { name: 'Cardinal', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Red Egg', description: 'Struts around like he owns the pond. Technically, he might. He got there first.' },
-        { name: 'Aquamarine', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Blue Egg', description: 'Loves to paddle in the shallows and hum along to the ripples.' },
-        { name: 'Azure', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Blue Egg', description: 'Keeps her head in the clouds and her feet in the water. Perfectly balanced, as all things should be.' },
-        { name: 'Cerulean', rarity: 'epic', emoji: '🦆', imageUrl: '', egg: 'Blue Egg', description: 'Said to be born from a piece of the sky that fell into the pond one quiet evening.' },
-        { name: 'Sunny', rarity: 'common', emoji: '🦆', imageUrl: '', egg: 'Yellow Egg', description: 'Wakes up before the sun to make sure it shows up on time.' },
-        { name: 'Golden', rarity: 'legendary', emoji: '🦆', imageUrl: '', egg: 'Yellow Egg', description: 'A legend among the flock. They say a single quack from this duck can make the whole pond shimmer.' },
-        { name: 'Lemon', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Yellow Egg', description: 'A little sour on the outside, but secretly the sweetest duck on the farm.' },
-        { name: 'Forest', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Green Egg', description: 'Spends her days napping under the willow trees. The moss on her back is a badge of honor.' },
-        { name: 'Emerald', rarity: 'rare', emoji: '🦆', imageUrl: '', egg: 'Green Egg', description: 'Collects shiny pebbles and refuses to say where she hides them.' },
-        { name: 'Mint', rarity: 'epic', emoji: '🦆', imageUrl: '', egg: 'Green Egg', description: 'Cool as a cucumber and twice as fresh. Leaves a pleasant tingle wherever he waddles.' },
+        // --- Generated by scripts/import-ducks.js — edit the source CSV and
+        //     re-run the importer rather than hand-editing this block. ---
+        { name: "Mallard", rarity: "common", emoji: "🦆", imageUrl: "images/ducks/Mallard.png", egg: "Duck Egg", description: "Beautiful and bodacious" },
+        { name: "Canadian Duck", rarity: "epic", emoji: "🪿", imageUrl: "images/ducks/Canadian Duck.png", egg: "Duck Egg", description: "Hey wait a minute that's not a duck" },
+        { name: "White Duck", rarity: "common", emoji: "🦆", imageUrl: "images/ducks/White Duck.png", egg: "Duck Egg", description: "Not actually native to York" },
+        { name: "Long Boi", rarity: "legendary", emoji: "🦆", imageUrl: "images/ducks/Long Boi.png", egg: "Duck Egg", description: "The legendary, the long, forever honored" },
+        { name: "404 Duck Not Found", rarity: "mythical", emoji: "🦆", imageUrl: "images/ducks/404 Duck Not Found.png", egg: "Duck Egg", description: "Hey how'd you get this" },
+        { name: "Coot", rarity: "rare", emoji: "🦆", imageUrl: "images/ducks/Coot.png", egg: "Duck Egg", description: "Coots" },
+        { name: "Rubber Duck", rarity: "epic", emoji: "🦆", imageUrl: "images/ducks/Rubber Duck.png", egg: "Duck Egg", description: "Floating 'round your bathtub" },
+        { name: "Tufted Duck", rarity: "rare", emoji: "🦆", imageUrl: "images/ducks/Tufted Duck.png", egg: "Duck Egg", description: "Snazzy slicked back hair" },
     ];
 
     // Relative weights, not required to sum to 100 — each rarity's actual
@@ -2760,12 +2928,17 @@
 
     // Glow shown around the egg during the cracked stage, escalating with
     // rarity — colors match the existing rarity badges' own accent colors.
+    // Sizes scaled up to actually clear the egg sprite's own visual edges:
+    // the sprite renders at 200% of the .egg-stage box (see applyEggSprite),
+    // overflowing it by ~60-80px on each side — the glow originates from
+    // that box (a box-shadow), so anything much smaller than that just glows
+    // underneath the now-bigger art instead of visibly around it.
     const RARITY_GLOW = {
-        common: { color: 'rgba(153, 153, 153, 0.5)', size: '18px' },
-        rare: { color: 'rgba(3, 105, 161, 0.6)', size: '26px' },
-        epic: { color: 'rgba(107, 33, 168, 0.7)', size: '34px' },
-        legendary: { color: 'rgba(180, 83, 9, 0.8)', size: '44px' },
-        mythical: { color: 'rgba(190, 18, 60, 0.9)', size: '56px' }
+        common: { color: 'rgba(153, 153, 153, 0.5)', size: '36px' },
+        rare: { color: 'rgba(3, 105, 161, 0.6)', size: '52px' },
+        epic: { color: 'rgba(107, 33, 168, 0.7)', size: '70px' },
+        legendary: { color: 'rgba(180, 83, 9, 0.8)', size: '90px' },
+        mythical: { color: 'rgba(190, 18, 60, 0.9)', size: '120px' }
     };
 
     // Lowest to highest, for the Collection sort-by-rarity option and for
@@ -2904,12 +3077,23 @@
     // otherwise falls back to a plain colored egg shape. Shared by the egg
     // carousel and both egg animation stages (closed/cracked).
     function applyEggSprite(el, imageUrl, color, altText) {
+        // The oval (.egg's own color + border-radius shape) is only a
+        // fallback for when there's no sprite, or it fails to load — once a
+        // real sprite is set, it's meant to render bigger than the oval and
+        // spill past its edges (see the "no overflow:hidden" note on .egg),
+        // not be boxed inside it. 200% + object-fit:contain scales it up
+        // while keeping its native (square) aspect ratio rather than
+        // stretching it to the oval's non-square shape; flexbox centering on
+        // .egg keeps it centered as it overflows. The color stays set
+        // underneath either way, so it's still there as the fallback the
+        // instant an image fails to load (onerror below), and it's what
+        // shows through if the sprite doesn't happen to fill this 200% box
+        // right to its own edges.
+        el.style.backgroundColor = color;
         if (imageUrl) {
-            el.style.backgroundColor = 'transparent';
             el.classList.add('has-image');
-            el.innerHTML = `<img src="${imageUrl}" style="width: 100%; height: 100%; image-rendering: pixelated;" alt="${altText}">`;
+            el.innerHTML = `<img src="${imageUrl}" style="width: 200%; height: 200%; object-fit: contain; image-rendering: pixelated;" alt="${altText}" onerror="this.parentElement.classList.remove('has-image'); this.remove();">`;
         } else {
-            el.style.backgroundColor = color;
             el.classList.remove('has-image');
             el.innerHTML = '';
         }
@@ -2920,16 +3104,112 @@
     }
 
     function renderHatchEggs() {
-        const prevIdx = (currentEggIndex - 1 + eggs.length) % eggs.length;
-        const nextIdx = (currentEggIndex + 1) % eggs.length;
+        // With only one egg, prev/next both wrap back to it — the side eggs
+        // would just be duplicates of the active one and the arrows would do
+        // nothing, so hide all four and show just the active egg centered.
+        const isSingleEgg = eggs.length <= 1;
+        ['prevBtn', 'nextBtn', 'prevEgg', 'nextEgg'].forEach(id => {
+            document.getElementById(id).classList.toggle('hidden', isSingleEgg);
+        });
 
-        renderEggVisual('prevEgg', eggs[prevIdx]);
         renderEggVisual('activeEgg', eggs[currentEggIndex]);
-        renderEggVisual('nextEgg', eggs[nextIdx]);
+        if (!isSingleEgg) {
+            const prevIdx = (currentEggIndex - 1 + eggs.length) % eggs.length;
+            const nextIdx = (currentEggIndex + 1) % eggs.length;
+            renderEggVisual('prevEgg', eggs[prevIdx]);
+            renderEggVisual('nextEgg', eggs[nextIdx]);
+        }
         document.getElementById('eggName').textContent = eggs[currentEggIndex].name;
+    }
 
-        const duckNames = getEggDuckPool(eggs[currentEggIndex].name).map(d => d.name).join(', ');
-        document.getElementById('hatchOdds').innerHTML = `Possible ducks:<br>${duckNames}`;
+    // This egg's actual per-rarity odds: RARITY_WEIGHTS renormalized over
+    // only the rarities this egg's pool actually has — same math as the real
+    // roll in pickRarityForEgg, so what's shown always matches what's real.
+    // (Doesn't factor in pity, same as the Terms & Conditions' published odds.)
+    function computeEggRarityProbabilities(eggName) {
+        const pool = getEggDuckPool(eggName);
+        const availableRarities = [...new Set(pool.map(d => d.rarity))];
+        const totalWeight = availableRarities.reduce((sum, r) => sum + (RARITY_WEIGHTS[r] || 0), 0);
+        const probByRarity = {};
+        availableRarities.forEach(r => {
+            probByRarity[r] = totalWeight > 0 ? (RARITY_WEIGHTS[r] || 0) / totalWeight : 0;
+        });
+        return probByRarity;
+    }
+
+    function formatRarityProbability(probability) {
+        const pct = probability * 100;
+        // More decimals the smaller the number gets, so a sub-1% tier (like
+        // a typical mythical) doesn't just round down to a meaningless "0%".
+        const decimals = pct < 1 ? 2 : (pct < 10 ? 1 : 0);
+        return `${pct.toFixed(decimals)}%`;
+    }
+
+    // Card markup for the egg info modal specifically — like buildCardBodyHtml
+    // / the Collection's undiscovered cards, but with its own rarity label so
+    // a mythical duck can read "???" here even once owned (buildCardBodyHtml
+    // itself is left alone: Collection, hatch results etc. should still name
+    // a mythical duck normally once you've actually got one).
+    function buildEggInfoCardHtml(type, owned, count) {
+        const rarityLabel = type.rarity === 'mythical' ? '???' : type.rarity.toUpperCase();
+        const emoji = renderDuckDisplay(type, 100);
+        if (owned) {
+            return `
+                <div class="card">
+                    <div class="card-emoji">${emoji}</div>
+                    <div class="card-name">${type.name}</div>
+                    <div class="card-rarity rarity-${type.rarity}">${rarityLabel}</div>
+                    <div class="card-points">${type.points} pts</div>
+                    <div class="card-count">×${count}</div>
+                </div>
+            `;
+        }
+        return `
+            <div class="card undiscovered-card">
+                <div class="card-emoji">${emoji}</div>
+                <div class="card-name">${type.name}</div>
+                <div class="card-rarity rarity-${type.rarity}">${rarityLabel}</div>
+                <div class="card-count">Undiscovered</div>
+            </div>
+        `;
+    }
+
+    function renderEggInfoModal(eggName) {
+        const pool = getEggDuckPool(eggName);
+        document.getElementById('eggInfoTitle').textContent = eggName;
+        const body = document.getElementById('eggInfoBody');
+
+        if (pool.length === 0) {
+            body.innerHTML = '<div class="player-team-empty">No ducks configured for this egg yet.</div>';
+            openModal('eggInfoModal');
+            return;
+        }
+
+        const probByRarity = computeEggRarityProbabilities(eggName);
+        const ownedCountByName = new Map(userDucks.map(d => [d.type.name, d.count]));
+
+        body.innerHTML = RARITY_ORDER
+            .filter(rarity => probByRarity[rarity] !== undefined)
+            .map(rarity => {
+                const ducksOfRarity = pool.filter(d => d.rarity === rarity);
+                const rarityLabel = rarity === 'mythical' ? '???' : rarity.toUpperCase();
+                const cards = ducksOfRarity.map(type => {
+                    const owned = ownedCountByName.has(type.name);
+                    return buildEggInfoCardHtml(type, owned, ownedCountByName.get(type.name));
+                }).join('');
+
+                return `
+                    <div class="egg-info-rarity-group">
+                        <div class="egg-info-rarity-header">
+                            <span class="egg-info-rarity-name">${rarityLabel}</span>
+                            <span class="egg-info-rarity-prob">${formatRarityProbability(probByRarity[rarity])} chance</span>
+                        </div>
+                        <div class="player-team-cards">${cards}</div>
+                    </div>
+                `;
+            }).join('');
+
+        openModal('eggInfoModal');
     }
 
     // Standard vs Limited Edition egg carousel switcher. Limited Edition has
@@ -3023,8 +3303,8 @@
     // hatch together — a single hatch passes one, "Hatch 3" passes three.
     let hatchResetTimeoutId = null;
 
-    function grantDucks(duckTypes, eggLabel, eggColor, eggImageUrl) {
-        return eggAnimation.start(eggColor, eggImageUrl, duckTypes).then(() => {
+    function grantDucks(duckTypes, eggLabel, eggColor, eggImageUrl, crackedImageUrl) {
+        return eggAnimation.start(eggColor, eggImageUrl, crackedImageUrl, duckTypes).then(() => {
             showHatchResults(duckTypes);
 
             duckTypes.forEach(duckType => {
@@ -3090,7 +3370,7 @@
         for (let i = 0; i < count; i++) {
             duckTypes.push(pickDuckFromEgg(selectedEgg.name));
         }
-        grantDucks(duckTypes, selectedEgg.name, selectedEgg.color, selectedEgg.imageUrl);
+        grantDucks(duckTypes, selectedEgg.name, selectedEgg.color, selectedEgg.imageUrl, selectedEgg.crackedImageUrl);
     }
 
     // Small result card used only inside the batch-hatch results view
@@ -3098,7 +3378,7 @@
     function buildHatchResultCardHtml(duckType) {
         return `
             <div class="hatch-result-card">
-                <div class="hatch-result-emoji">${renderDuckDisplay(duckType, 50)}</div>
+                <div class="hatch-result-emoji">${renderDuckDisplay(duckType, 100)}</div>
                 <div class="hatch-result-name">${duckType.name}</div>
                 <div class="card-rarity rarity-${duckType.rarity}">${duckType.rarity.toUpperCase()}</div>
                 <div class="card-points">+${duckType.points} points</div>
@@ -3146,7 +3426,11 @@
        (requestAnimationFrame); the walk-cycle hop/tilt is a looping CSS
        animation toggled on and off between the walking and idle states. */
 
-    const WANDER_DUCK_SIZE = 64;
+    // 150% of the original 64px sprite (120% = 77px on mobile) — kept in
+    // sync with .wander-duck's CSS width/height (and its max-width:767px
+    // override) by hand. Read once at load, same as the rest of the app's
+    // mobile-vs-desktop choices; doesn't live-update across a resize.
+    const WANDER_DUCK_SIZE = window.innerWidth <= 767 ? 77 : 96;
     const WANDER_SPEED_MIN = 150; // px/sec
     const WANDER_SPEED_MAX = 200; // px/sec
     const WANDER_WALK_MS_MIN = 2000;
@@ -3421,7 +3705,7 @@
     function buildCardBodyHtml(type, count) {
         return `
             <div class="card-emoji">
-                ${renderDuckDisplay(type, 50)}
+                ${renderDuckDisplay(type, 100)}
             </div>
             <div class="card-name">${type.name}</div>
             <div class="card-rarity rarity-${type.rarity}">${type.rarity.toUpperCase()}</div>
@@ -3564,7 +3848,7 @@
 
         grid.innerHTML = undiscovered.map(type => `
             <div class="card undiscovered-card">
-                <div class="card-emoji">${renderDuckDisplay(type, 50)}</div>
+                <div class="card-emoji">${renderDuckDisplay(type, 100)}</div>
                 <div class="card-name">${type.name}</div>
                 <div class="card-rarity rarity-${type.rarity}">${type.rarity.toUpperCase()}</div>
                 <div class="card-count">${type.egg}</div>
@@ -4766,6 +5050,14 @@
     document.getElementById('playerTeamModal').addEventListener('click', (e) => {
         if (e.target === document.getElementById('playerTeamModal')) {
             closeModal('playerTeamModal');
+        }
+    });
+
+    document.getElementById('eggInfoBtn').addEventListener('click', () => renderEggInfoModal(eggs[currentEggIndex].name));
+    document.getElementById('eggInfoClose').addEventListener('click', () => closeModal('eggInfoModal'));
+    document.getElementById('eggInfoModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('eggInfoModal')) {
+            closeModal('eggInfoModal');
         }
     });
 

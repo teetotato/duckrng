@@ -78,25 +78,25 @@ describe('week boundaries', () => {
 
 describe('calculateTeamPoints', () => {
     const owned = [
-        { typeName: 'Ruby', count: 5 },   // common 10
-        { typeName: 'Golden', count: 1 }, // legendary 300
-        { typeName: 'Mint', count: 2 },   // epic 100
-        { typeName: 'Ghost', count: 1 }   // not in the catalog: worth 0
+        { typeName: 'Mallard', count: 5 },     // common 10
+        { typeName: 'Long Boi', count: 1 },    // legendary 300
+        { typeName: 'Rubber Duck', count: 2 }, // epic 100
+        { typeName: 'Ghost', count: 1 }        // not in the catalog: worth 0
     ];
 
     it('scores only the ducks on the saved team, by rarity', () => {
-        expect(calculateTeamPoints(owned, ['Golden', 'Ruby'])).toBe(310);
+        expect(calculateTeamPoints(owned, ['Long Boi', 'Mallard'])).toBe(310);
         expect(calculateTeamPoints(owned, [])).toBe(0); // owning ducks alone scores nothing
     });
 
     it('does not count duplicates more than once', () => {
-        expect(calculateTeamPoints(owned, ['Golden', 'Golden', 'Golden'])).toBe(300);
+        expect(calculateTeamPoints(owned, ['Long Boi', 'Long Boi', 'Long Boi'])).toBe(300);
         // ...and owning five copies of a duck doesn't make it worth more either
-        expect(calculateTeamPoints(owned, ['Ruby'])).toBe(10);
+        expect(calculateTeamPoints(owned, ['Mallard'])).toBe(10);
     });
 
     it("ignores team members the player doesn't own, and unknown ducks", () => {
-        expect(calculateTeamPoints(owned, ['Cerulean', 'Ghost', 'Ruby'])).toBe(10);
+        expect(calculateTeamPoints(owned, ['Coot', 'Ghost', 'Mallard'])).toBe(10);
     });
 
     it('tolerates missing input', () => {
